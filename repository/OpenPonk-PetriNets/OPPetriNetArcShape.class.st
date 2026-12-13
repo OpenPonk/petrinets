@@ -26,13 +26,37 @@ OPPetriNetArcShape >> headMarker [
 { #category : 'rendering' }
 OPPetriNetArcShape >> renderBasicShape [
 
-	^ OPRSPolyline new
-		  markerEnd: self headMarker;
-		  withBorderAttachPoint;
-		  controlPointsController: OPRSDraggableCPController new;
-		  addInteraction: OPRSDraggableControlPoints;
-		  color: Color black;
-		  from: self source roassalShape;
-		  to: self target roassalShape;
-		  yourself
+	^ OPRSTheme use: self diagramTheme during: [
+			  OPRSPolyline new
+				  markerEnd: self headMarker;
+				  withBorderAttachPoint;
+				  controlPointsController: OPRSDraggableCPController new;
+				  addInteraction: OPRSDraggableControlPoints;
+				  color: self diagramTheme inkColor;
+				  from: self source roassalShape;
+				  to: self target roassalShape;
+				  yourself ]
+]
+
+{ #category : 'rendering' }
+OPPetriNetArcShape >> updateRenderFromTheme [
+
+	self isRendered ifFalse: [ ^ self ].
+	self updateStrokeColorFromTheme.
+	super updateRenderFromTheme.
+	self roassalShape signalUpdate
+]
+
+{ #category : 'rendering' }
+OPPetriNetArcShape >> updateStrokeColorFromTheme [
+
+	OPRSTheme use: self diagramTheme during: [
+			self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
+					| key |
+					key := selectable copyKey , 'color'.
+					self roassalShape properties at: key ifPresent: [
+							self roassalShape properties at: key put: (OrderedCollection with: self diagramTheme inkColor).
+							self roassalShape color: self diagramTheme selectionColor.
+							^ self ] ].
+			self roassalShape color: self diagramTheme inkColor ]
 ]

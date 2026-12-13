@@ -12,7 +12,7 @@ Class {
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> arcIcon [
 
-	^ Form fromBinaryStream: self arcIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #arcIcon fromContents: self arcIconContents
 ]
 
 { #category : 'private - contents' }
@@ -26,7 +26,7 @@ A5iJ5GKyAdmaKbKZIicPT8DAAADJtBfpwGY0agAAAABJRU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> inhibitorArcIcon [
 
-	^ Form fromBinaryStream: self inhibitorArcIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #inhibitorArcIcon fromContents: self inhibitorArcIconContents
 ]
 
 { #category : 'private - contents' }
@@ -40,7 +40,7 @@ UgwWBxHEYGwAlzgGoNgAEEBXTJJmGABpguFRAAYMDACr7hjoX3/kFQAAAABJRU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> petriNetIcon [
 
-	^ Form fromBinaryStream: self petriNetIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #petriNetIcon fromContents: self petriNetIconContents
 ]
 
 { #category : 'private - contents' }
@@ -55,7 +55,7 @@ NlhBQQ/8SNSRES2oDJfKI+8HAEqubY7K4IPr97+AEitjynFBDbgns8rMFBlvaRLuLQdYGSFn
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> placeIcon [
 
-	^ Form fromBinaryStream: self placeIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #placeIcon fromContents: self placeIconContents
 ]
 
 { #category : 'private - contents' }
@@ -70,7 +70,7 @@ FOlXnyvVPkOOFgAAAABJRU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> resetArcIcon [
 
-	^ Form fromBinaryStream: self resetArcIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #resetArcIcon fromContents: self resetArcIconContents
 ]
 
 { #category : 'private - contents' }
@@ -85,7 +85,7 @@ RU5ErkJggg=='
 { #category : 'accessing - icons' }
 OPPetriNetsIcons class >> transitionIcon [
 
-	^ Form fromBinaryStream: self transitionIconContents base64Decoded asByteArray readStream
+	^ self iconAt: #transitionIcon fromContents: self transitionIconContents
 ]
 
 { #category : 'private - contents' }

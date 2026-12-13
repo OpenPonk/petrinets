@@ -139,7 +139,7 @@ OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnim
 	originalFill := transitionShape color.
 
 	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
-	self assert: transitionShape borderColor equals: Color green darker.
+	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
 	self assert: transitionShape border width equals: 2.
 	self assert: transitionShape color equals: originalFill.
 
@@ -147,12 +147,12 @@ OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnim
 	simulationGui session step.
 	self assert: simulationGui animator activeAnimation class identicalTo: RSSequentialAnimation.
 	self assert: simulationGui animator activeAnimation animations size equals: 2.
-	self assert: transitionShape color equals: Color lightOrange lighter.
+	self assert: transitionShape color equals: simulationGui diagramTheme simulationActorFillColor.
 
 	simulationGui session step.
 	simulationGui session step.
 	self assert: sourcePlace tokens equals: 0.
-	self assert: transitionShape borderColor equals: Color green darker.
+	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
 	simulationGui animator completeImmediately.
 	self assert: transitionShape borderColor equals: originalBorderColor.
 	self assert: transitionShape border width equals: originalBorderWidth.
@@ -290,7 +290,7 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self assert: targetPlace tokens equals: 1.
 	self assert: secondSourcePlace tokens equals: 2.
 	self assert: secondTargetPlace tokens equals: 0.
-	self assert: transitionShape borderColor equals: Color green darker.
+	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
 
 	simulationGui animator liveAnimationChecker: [ :canvas | canvas isNotNil ].
 	windowsCountAfterFirstClick := self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ].
@@ -298,7 +298,7 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self assert: (self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ]) equals: windowsCountAfterFirstClick.
 	self assert: sourcePlace tokens equals: 1.
 	self assert: targetPlace tokens equals: 2.
-	self assert: transitionShape color equals: Color lightOrange lighter.
+	self assert: transitionShape color equals: simulationGui diagramTheme simulationActorFillColor.
 
 	sourcePlace tokens: 0.
 	transitionHelper announce: RSMouseLeftClick new.

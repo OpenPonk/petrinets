@@ -47,7 +47,7 @@ OPPetriNetTransitionShape >> renderBasicShape [
 
 	^ RSBox new
 		  size: 40;
-		  borderColor: Color black;
+		  borderColor: self diagramTheme inkColor;
 		  yourself
 ]
 
@@ -68,25 +68,30 @@ OPPetriNetTransitionShape >> selectableInteraction [
 		stick: transitionHelper on: roassalShape.
 	icon := RSSVGPath new
 		        svgPath: 'M-5,6 L-5,-6 L5,0 L-5,6';
-		        color: (Color r: 0.2 g: 0.75 b: 0.1);
+		        color: self diagramTheme successColor;
 		        yourself.
 	RSLocation new stick: icon on: transitionHelper.
-	transitionHelper
-		when: RSMouseLeftClick
-		do: [ self playClicked ]
-		for: self.
+	transitionHelper when: RSMouseLeftClick do: [ self playClicked ] for: self.
 	selectableInteraction
 		when: RSHighlightEvent
 		do: [
-			roassalShape canvas
-				add: transitionHelper;
-				add: icon ]
+				roassalShape canvas
+					add: transitionHelper;
+					add: icon ]
 		for: self.
 	removal := [
-	           transitionHelper remove.
-	           icon remove ].
+		           transitionHelper remove.
+		           icon remove ].
 	selectableInteraction when: RSUnHighlightEvent do: removal for: self.
 	^ selectableInteraction
+]
+
+{ #category : 'rendering' }
+OPPetriNetTransitionShape >> updateDetailsFromTheme [
+
+	icon
+		color: self diagramTheme successColor;
+		signalUpdate
 ]
 
 { #category : 'hooks' }

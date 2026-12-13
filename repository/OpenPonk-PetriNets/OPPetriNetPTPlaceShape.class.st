@@ -16,7 +16,7 @@ OPPetriNetPTPlaceShape >> createTokenGroup [
 	| label |
 	super createTokenGroup.
 	label := RSLabel new
-		         color: Color black;
+		         color: self diagramTheme textColor;
 		         text: '';
 		         yourself.
 	tokenGroup add: label.
@@ -54,14 +54,24 @@ OPPetriNetPTPlaceShape >> tokenText: aString [
 			 yourself)
 ]
 
+{ #category : 'rendering' }
+OPPetriNetPTPlaceShape >> updateDetailsFromTheme [
+
+	self tokenCircle color: (self modelElement tokens isZero
+			 ifTrue: [ Color transparent ]
+			 ifFalse: [ self diagramTheme inkColor ]).
+	self tokenLabel color: self diagramTheme textColor.
+	self tokenCircle signalUpdate.
+	self tokenLabel signalUpdate
+]
+
 { #category : 'private' }
 OPPetriNetPTPlaceShape >> updateTokenAmount: aNumber [
-
 	"updates token shape and label to show aNumber amount of tokens"
 
 	self tokenCircle color: (aNumber isZero
 			 ifTrue: [ Color transparent ]
-			 ifFalse: [ Color black ]).
+			 ifFalse: [ self diagramTheme inkColor ]).
 	self tokenText: (aNumber < 2
 			 ifTrue: [ '' ]
 			 ifFalse: [ aNumber asString ]).

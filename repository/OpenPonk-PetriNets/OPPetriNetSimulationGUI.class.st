@@ -12,6 +12,13 @@ Class {
 { #category : 'private - hooks' }
 OPPetriNetSimulationGUI >> buttonItems [
 
+	| stepAllButton |
+	stepAllButton := self
+		                 newButtonLabeled: 'Step (all)'
+		                 iconName: #glamorousThrough
+		                 help: 'Step all enabled elements once'
+		                 action: [ self stepAll ].
+	controlsPresenter registerStepButton: stepAllButton.
 	^ {
 		  (self
 			   newPlayPauseButtonLabeled: 'Play (random)'
@@ -22,11 +29,15 @@ OPPetriNetSimulationGUI >> buttonItems [
 			   newStepButtonLabeled: 'Step (random)'
 			   help: 'Step random element once'
 			   action: [ self session ifNotNil: [ :activeSession | activeSession step ] ]).
-		  ((self newStepButtonLabeled: 'Step (all)' help: 'Step all enabled elements once' action: [ self stepAll ])
-			   iconName: #glamorousThrough;
-			   yourself).
+		  stepAllButton.
 		  self newResetButton.
 		  self newSaveStateButton }
+]
+
+{ #category : 'accessing' }
+OPPetriNetSimulationGUI >> diagramTheme [
+
+	^ diagramController diagramElement ifExists: [ :diagram | diagram diagramTheme ] else: [ OPDiagramTheme current ]
 ]
 
 { #category : 'private - hooks' }
@@ -56,5 +67,6 @@ OPPetriNetSimulationGUI >> updateSimulationVisuals [
 	(diagramSimulator isNil or: [ highlighter isNil ]) ifTrue: [ ^ self ].
 	highlighter replaceHighlightsDuring: [
 			diagramSimulator simulableElementsDo: [ :eachElement |
-				eachElement isSteppable ifTrue: [ highlighter highlightStrokeOfModel: eachElement model color: Color green darker width: 2 ] ] ]
+					eachElement isSteppable ifTrue: [
+						highlighter highlightStrokeOfModel: eachElement model color: self diagramTheme successColor width: 2 ] ] ]
 ]

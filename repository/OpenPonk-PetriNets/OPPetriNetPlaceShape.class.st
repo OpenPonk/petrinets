@@ -32,7 +32,7 @@ OPPetriNetPlaceShape >> createTokenGroup [
 	| circle |
 	circle := RSCircle new
 		          size: 12;
-		          color: Color black;
+		          color: self diagramTheme inkColor;
 		          yourself.
 	^ tokenGroup := RSGroup with: circle
 ]
@@ -49,7 +49,7 @@ OPPetriNetPlaceShape >> renderBasicShape [
 
 	^ RSCircle new
 		  size: 40;
-		  borderColor: Color black;
+		  borderColor: self diagramTheme inkColor;
 		  yourself
 ]
 
