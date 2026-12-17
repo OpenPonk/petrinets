@@ -1,0 +1,9 @@
+{
+    "id":  "petri-nets",
+    "title":  "Petri Net",
+    "file":  "notations/petri-nets.md",
+    "pluginClass":  "OPPetriNetsPlugin",
+    "parent":  "notations",
+    "order":  70,
+    "description":  "Concurrent systems with places, tokens, transitions, weighted/inhibitor/reset arcs, and token-firing simulation."
+}
