@@ -47,6 +47,41 @@ OPPetriNetViewModelFormTest >> testPlaceViewModelBindsTokensAndCapacity [
 ]
 
 { #category : 'tests' }
+OPPetriNetViewModelFormTest >> testRelatedElementsAndNodeDependentElementsAreOrderedAndDeduplicated [
+
+	| petriNet place transition arcIn1 arcIn2 arcOut1 arcOut2 arcOut3 placeViewModel expectedOrder |
+	petriNet := OPPetriNet named: 'Net'.
+	place := OPPetriNetPTPlace named: 'P1'.
+	transition := OPPetriNetTransition named: 'T1'.
+	arcIn1 := OPPetriNetNormalArc from: transition to: place.
+	arcIn2 := OPPetriNetNormalArc from: transition to: place.
+	arcOut1 := OPPetriNetNormalArc from: place to: transition.
+	arcOut2 := OPPetriNetInhibitorArc from: place to: transition.
+	arcOut3 := OPPetriNetResetArc from: place to: transition.
+	petriNet
+		add: place;
+		add: transition;
+		add: arcIn1;
+		add: arcIn2;
+		add: arcOut1;
+		add: arcOut2;
+		add: arcOut3.
+
+	expectedOrder := {
+		                 arcIn1.
+		                 arcIn2.
+		                 arcOut1.
+		                 arcOut2.
+		                 arcOut3 }.
+	self assert: place relatedElements isSequenceable description: 'Petri net node relatedElements must be sequenceable'.
+	self assert: place relatedElements asArray equals: expectedOrder.
+
+	placeViewModel := OPPetriNetPlaceViewModel new model: place.
+	self assert: placeViewModel dependentElements isSequenceable description: 'Petri net node dependentElements must be sequenceable'.
+	self assert: placeViewModel dependentElements asArray equals: expectedOrder
+]
+
+{ #category : 'tests' }
 OPPetriNetViewModelFormTest >> testViewModelMetadataIconsAndAbstractFlags [
 
 	| project projectController petriNet place transition normalArc inhibitorArc resetArc petriNetViewModel normalArcViewModel inhibitorArcViewModel resetArcViewModel |

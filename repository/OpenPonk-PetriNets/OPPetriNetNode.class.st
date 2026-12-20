@@ -49,7 +49,11 @@ OPPetriNetNode >> outgoing [
 
 { #category : 'accessing' }
 OPPetriNetNode >> relatedElements [
-	^ (self incoming , self outgoing) asSet asOrderedCollection
+
+	^ self incoming asOrderedCollection
+		  addAll: self outgoing;
+		  removeDuplicates;
+		  yourself
 ]
 
 { #category : 'removing' }
