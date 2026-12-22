@@ -30,13 +30,6 @@ OPPetriNetNodeShape >> selectableInteraction [
 { #category : 'rendering' }
 OPPetriNetNodeShape >> updateBorderColorFromTheme [
 
-	self roassalShape propertyAt: OPRSSelectable ifPresent: [ :selectable |
-			| key |
-			key := selectable copyKey , 'border'.
-			self roassalShape properties at: key ifPresent: [ :savedBorders |
-					savedBorders do: [ :eachBorder | eachBorder color: self diagramTheme inkColor ].
-					self roassalShape borderColor: self diagramTheme selectionColor.
-					^ self ] ].
 	self roassalShape borderColor: self diagramTheme inkColor
 ]
 
@@ -47,6 +40,17 @@ OPPetriNetNodeShape >> updateDetailsFromTheme [
 ]
 
 { #category : 'rendering' }
+OPPetriNetNodeShape >> updateOwnRenderFromTheme [
+
+	self updateBorderColorFromTheme.
+	roassalShape propertyAt: #RSLabeled ifPresent: [ :labelShape |
+			labelShape color: self diagramTheme textColor.
+			labelShape signalUpdate ].
+	self updateDetailsFromTheme.
+	super updateOwnRenderFromTheme
+]
+
+{ #category : 'rendering' }
 OPPetriNetNodeShape >> updateRenderFromModel [
 
 	(roassalShape propertyAt: #RSLabeled) text: self modelElement name.
@@ -54,17 +58,4 @@ OPPetriNetNodeShape >> updateRenderFromModel [
 	super updateRenderFromModel.
 
 	roassalShape signalUpdate
-]
-
-{ #category : 'rendering' }
-OPPetriNetNodeShape >> updateRenderFromTheme [
-
-	self isRendered ifFalse: [ ^ self ].
-	self updateBorderColorFromTheme.
-	roassalShape propertyAt: #RSLabeled ifPresent: [ :labelShape |
-			labelShape color: self diagramTheme textColor.
-			labelShape signalUpdate ].
-	self updateDetailsFromTheme.
-	super updateRenderFromTheme.
-	self roassalShape signalUpdate
 ]

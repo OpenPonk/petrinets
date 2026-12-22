@@ -165,6 +165,56 @@ OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnim
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testHighlightSelectionStepAndThemeSwitchNeverLeaveStuckColors [
+
+	| transitionShape selectable lightTheme darkTheme |
+	lightTheme := OPDiagramTheme light.
+	darkTheme := OPDiagramTheme dark.
+	sourcePlace tokens: 1.
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	transitionShape := (diagramController controllerForModel: transition) roassalShape.
+	selectable := transitionShape propertyAt: OPRSSelectable.
+
+	OPDiagramTheme use: lightTheme during: [
+			diagramController canvasPresenter refreshTheme.
+			simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+			self assert: transitionShape borderColor equals: lightTheme successColor.
+
+			"Order 1: Highlight -> Select -> Step disables transition -> Deselect"
+			selectable announceHighlight: transitionShape source: diagramController canvas.
+			self assert: transitionShape borderColor equals: lightTheme selectionColor.
+
+			simulationGui session step.
+			self assert: transitionShape borderColor equals: lightTheme selectionColor.
+			self assert: transitionShape border width equals: 1.
+
+			selectable announceUnHightlight: transitionShape source: diagramController canvas.
+			self assert: transitionShape borderColor equals: lightTheme inkColor.
+			simulationGui close.
+			simulationGui := nil.
+
+			"Order 2: Select -> Open Simulation -> Live Light-to-Dark switch -> Deselect -> Close"
+			sourcePlace tokens: 1.
+			selectable announceHighlight: transitionShape source: diagramController canvas.
+			simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+			self assert: transitionShape borderColor equals: lightTheme selectionColor ].
+
+	OPDiagramTheme use: darkTheme during: [
+			diagramController canvasPresenter refreshTheme.
+			simulationGui refreshTheme.
+			self assert: transitionShape borderColor equals: darkTheme selectionColor.
+
+			selectable announceUnHightlight: transitionShape source: diagramController canvas.
+			self assert: transitionShape borderColor equals: darkTheme successColor.
+			self assert: transitionShape border width equals: 2.
+
+			simulationGui close.
+			simulationGui := nil.
+			self assert: transitionShape borderColor equals: darkTheme inkColor.
+			self assert: transitionShape border width equals: 1 ]
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testSimulationCommandActivationAndExecution [
 
 	| activation toolContext command |
@@ -253,7 +303,7 @@ OPPetriNetSimulationGUITest >> testStepIgnoresHiddenAndUnrenderedElementsSafely 
 { #category : 'tests' }
 OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlight [
 
-	| secondSourcePlace secondTargetPlace secondTransition transitionController transitionDiagramElement transitionShape originalColor originalBorderWidth selectableInteraction transitionHelper playIcon canvasShapes windowsCountAfterFirstClick |
+	| secondSourcePlace secondTargetPlace secondTransition transitionController transitionDiagramElement transitionShape secondTransitionShape originalColor originalBorderWidth selectableInteraction transitionHelper playIcon canvasShapes windowsCountAfterFirstClick theme |
 	secondSourcePlace := (OPPetriNetPTPlace named: 'P3')
 		                     tokens: 2;
 		                     yourself.
@@ -270,6 +320,7 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	transitionController := diagramController controllerForModel: transition.
 	transitionDiagramElement := transitionController diagramElement.
 	transitionShape := transitionDiagramElement roassalShape.
+	secondTransitionShape := (diagramController controllerForModel: secondTransition) roassalShape.
 	originalColor := transitionShape color.
 	originalBorderWidth := transitionShape border width.
 	selectableInteraction := transitionShape propertyAt: OPRSSelectable.
@@ -286,11 +337,14 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	simulationGui := OPPetriNetSimulationGUI allInstances
 		                 detect: [ :eachGui | eachGui isOpen and: [ eachGui diagramController == diagramController ] ]
 		                 ifNone: [ self fail: 'Clicking play icon on transition shape must open OPPetriNetSimulationGUI' ].
+	theme := simulationGui diagramTheme.
 	self assert: sourcePlace tokens equals: 2.
 	self assert: targetPlace tokens equals: 1.
 	self assert: secondSourcePlace tokens equals: 2.
 	self assert: secondTargetPlace tokens equals: 0.
-	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
+	self assert: transitionShape borderColor equals: theme selectionColor.
+	self assert: transitionShape border width equals: 2.
+	self assert: secondTransitionShape borderColor equals: theme successColor.
 
 	simulationGui animator liveAnimationChecker: [ :canvas | canvas isNotNil ].
 	windowsCountAfterFirstClick := self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ].
@@ -298,7 +352,7 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self assert: (self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ]) equals: windowsCountAfterFirstClick.
 	self assert: sourcePlace tokens equals: 1.
 	self assert: targetPlace tokens equals: 2.
-	self assert: transitionShape color equals: simulationGui diagramTheme simulationActorFillColor.
+	self assert: transitionShape color equals: theme simulationActorFillColor.
 
 	sourcePlace tokens: 0.
 	transitionHelper announce: RSMouseLeftClick new.
@@ -310,8 +364,11 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self denyCollection: canvasShapes includesAny: {
 			transitionHelper.
 			playIcon }.
+	self assert: transitionShape borderColor equals: theme inkColor.
 
 	simulationGui close.
 	self assert: transitionShape color equals: originalColor.
-	self assert: transitionShape border width equals: originalBorderWidth
+	self assert: transitionShape borderColor equals: theme inkColor.
+	self assert: transitionShape border width equals: originalBorderWidth.
+	self assert: secondTransitionShape borderColor equals: theme inkColor
 ]
