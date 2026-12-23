@@ -79,6 +79,7 @@ OPPetriNetSimulationSession >> saveState [
 	overCapacitySimulators := changedSimulators select: [ :eachPlaceSimulator |
 		                          eachPlaceSimulator petriNetTokens > eachPlaceSimulator capacity ].
 	overCapacitySimulators isNotEmpty ifTrue: [
+			self pause.
 			(self applyOverCapacityResolutionFor: overCapacitySimulators) ifFalse: [ ^ self ].
 			changedSimulators := self changedPlaceSimulators ].
 	changedSimulators isNotEmpty ifTrue: [ self withoutModelChangeReactionDo: [ self commitTokenChanges: changedSimulators ] ].

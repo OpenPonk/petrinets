@@ -59,6 +59,16 @@ OPPetriNetSimulationGUI >> diagramTheme [
 	^ diagramController diagramElement ifExists: [ :diagram | diagram diagramTheme ] else: [ OPDiagramTheme current ]
 ]
 
+{ #category : 'private - hooks' }
+OPPetriNetSimulationGUI >> handleElementRendered: aController [
+
+	diagramSimulator ifNil: [ ^ self ].
+	diagramSimulator placeSimulators
+		detect: [ :eachPlaceSimulator | eachPlaceSimulator model == aController model ]
+		ifFound: [ :placeSimulator |
+			aController diagramElement ifExists: [ :placeShape | placeShape simulatedTokens: placeSimulator petriNetTokens ] ]
+]
+
 { #category : 'private - updating' }
 OPPetriNetSimulationGUI >> newOverCapacitySaveDialogFor: aPlaceSimulatorCollection [
 

@@ -80,6 +80,44 @@ OPPetriNetSimulationGUITest >> tearDown [
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testAddingEditingAndRemovingNoteDoesNotMarkSteppedSimulationStale [
+
+	| undoManager createNoteCommand note noteViewModel |
+	diagramController showAllElements.
+	simulationGui := OPPetriNetSimulationGUI new.
+	simulationGui diagramController: diagramController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	[
+		simulationGui session step.
+		self assert: simulationGui session hasStepped description: 'Simulation must be stepped before adding diagram note'.
+		undoManager := diagramController undoManager.
+
+		createNoteCommand := OPCreateNodeCommand
+			                     controllerClass: OPNoteController
+			                     parentModel: petriNet
+			                     diagramController: diagramController
+			                     position: 40 @ 40.
+		undoManager inTransactionLabeled: 'Add note' do: [ undoManager execute: createNoteCommand ].
+		self deny: simulationGui session isStale description: 'Adding a diagram-only OPNote must not mark simulation stale'.
+
+		note := createNoteCommand model.
+		noteViewModel := diagramController projectController viewModelRegistry viewModelFor: note.
+		undoManager inTransactionLabeled: 'Edit note' do: [
+				undoManager execute: (OPPropertyChangeCommand
+						 viewModel: noteViewModel
+						 selector: #text
+						 oldValue: ''
+						 newValue: 'Doc note') ].
+		self deny: simulationGui session isStale description: 'Editing an OPNote must not mark simulation stale'.
+
+		undoManager
+			inTransactionLabeled: 'Remove note'
+			do: [ undoManager execute: (OPRemoveModelElementCommand model: note projectController: diagramController projectController) ].
+		self deny: simulationGui session isStale description: 'Removing an OPNote must not mark simulation stale' ] ensure: [
+		simulationGui closed ]
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testButtonItemsAndDeterministicActions [
 
 	| buttons buttonsByLabel playPauseButton stepRandomButton stepAllButton sourceShape targetShape |
@@ -232,6 +270,45 @@ OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnim
 	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 	self assert: targetShape displayedTokens equals: 0.
 	self assert: targetShape tokenCircle color equals: Color transparent
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testHideAndReshowPlacePreservesSimulatedTokensDisplay [
+
+	| undoManager placeShape |
+	diagramController showAllElements.
+	simulationGui := OPPetriNetSimulationGUI new.
+	simulationGui diagramController: diagramController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	[
+		simulationGui session step.
+		placeShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		self assert: placeShape simulatedTokens equals: 2.
+		self assert: placeShape displayedTokens equals: 2.
+
+		undoManager := diagramController undoManager.
+		undoManager
+			inTransactionLabeled: 'Hide place'
+			do: [ undoManager execute: (OPHideDiagramElementCommand model: sourcePlace diagramController: diagramController) ].
+		self deny: simulationGui session isStale description: 'Hiding a place must not mark simulation stale'.
+
+		undoManager undo.
+		placeShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		self assert: placeShape simulatedTokens equals: 2.
+		self assert: placeShape displayedTokens equals: 2.
+		self
+			assert: placeShape isShowingModifiedSimulatedTokens
+			description: 'Re-showing a hidden place via undo must restore its simulated token display'.
+
+		undoManager
+			inTransactionLabeled: 'Hide place again'
+			do: [ undoManager execute: (OPHideDiagramElementCommand model: sourcePlace diagramController: diagramController) ].
+		undoManager
+			inTransactionLabeled: 'Show place'
+			do: [ undoManager execute: (OPShowDiagramElementCommand model: sourcePlace diagramController: diagramController) ].
+		placeShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		self assert: placeShape simulatedTokens equals: 2.
+		self assert: placeShape displayedTokens equals: 2 ] ensure: [ simulationGui closed ]
 ]
 
 { #category : 'tests' }
@@ -558,6 +635,62 @@ OPPetriNetSimulationGUITest >> testSaveStateOverCapacityResolutionCancelClampSav
 	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
 	self assert: sourceShape displayedTokens equals: 2.
 	self assert: undoManager undoStack size equals: 1
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testSaveStateWhilePlayingKeepsNormalSaveRunningAndPausesBeforeOverCapacityModal [
+
+	| waitingSemaphore releaseSemaphore wasRunningDuringResolver resolverCalled |
+	diagramController showAllElements.
+	simulationGui := OPPetriNetSimulationGUI new.
+	simulationGui diagramController: diagramController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	releaseSemaphore := nil.
+	[ "Conflict-free Save state keeps continuous playback running"
+		waitingSemaphore := Semaphore new.
+		releaseSemaphore := Semaphore new.
+		simulationGui diagramSimulator stepCycleWaiter: [ :elapsedMs :delayMs :waitSemaphore |
+				waitingSemaphore signal.
+				releaseSemaphore waitTimeoutSeconds: 2.
+				waitSemaphore waitTimeoutMilliseconds: 5000 ].
+		simulationGui session play.
+		self deny: (waitingSemaphore waitTimeoutSeconds: 2) description: 'Playback must execute initial step and enter waiter'.
+		self assert: simulationGui session isRunning description: 'Playback must be active before conflict-free Save state'.
+		simulationGui session saveState.
+		self assert: sourcePlace tokens equals: 2.
+		self
+			assert: simulationGui session isRunning
+			description: 'Conflict-free Save state must allow continuous playback to keep running'.
+		releaseSemaphore signal.
+		simulationGui session pause.
+		self deny: simulationGui session isRunning description: 'Playback must stop cleanly after pause'.
+
+		"Over-capacity Save state pauses playback before invoking the modal resolver"
+		sourcePlace capacity: 1.
+		simulationGui session reload.
+		waitingSemaphore := Semaphore new.
+		releaseSemaphore := Semaphore new.
+		simulationGui diagramSimulator stepCycleWaiter: [ :elapsedMs :delayMs :waitSemaphore |
+				waitingSemaphore signal.
+				releaseSemaphore waitTimeoutSeconds: 2.
+				waitSemaphore waitTimeoutMilliseconds: 5000 ].
+		simulationGui session play.
+		self deny: (waitingSemaphore waitTimeoutSeconds: 2) description: 'Playback must enter waiter with over-capacity place'.
+		(simulationGui diagramSimulator simulatorOf: sourcePlace) petriNetTokens: 3.
+		wasRunningDuringResolver := nil.
+		resolverCalled := false.
+		simulationGui session overCapacityResolver: [ :overCapacitySimulators |
+				resolverCalled := true.
+				wasRunningDuringResolver := simulationGui session isRunning.
+				#clamp ].
+		simulationGui session saveState.
+		releaseSemaphore signal.
+		self assert: resolverCalled description: 'Over-capacity Save state must invoke the over-capacity resolver'.
+		self deny: wasRunningDuringResolver description: 'Over-capacity Save state must pause playback before opening the modal dialog'.
+		self deny: simulationGui session isRunning description: 'Playback must remain paused after over-capacity modal save'.
+		self assert: sourcePlace tokens equals: 1 ] ensure: [
+			releaseSemaphore ifNotNil: [ releaseSemaphore signal ].
+			simulationGui closed ]
 ]
 
 { #category : 'tests' }
