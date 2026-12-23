@@ -16,13 +16,13 @@ The **Petri Net** notation models concurrent systems with places, tokens, transi
 
 ## Simulating a Petri Net
 
-Click **Model → Simulation** to open the Petri Net simulation toolbar:
+Click **Model → Simulation** to open the Petri Net simulation toolbar. Simulation runs independently of the saved model, and places whose simulated token count differs from the saved marking are highlighted in the simulation accent color on the canvas:
 
 - **Play (random)** / **Pause:** Continuously fires randomly chosen enabled transitions.
 - **Step (random):** Fires one randomly chosen enabled transition.
 - **Step (all):** Fires all currently enabled transitions in one step.
-- **Reset:** Stops the simulation and restores the initial token counts.
-- **Save state:** Writes the current token distribution back into the model.
+- **Reset:** Stops the simulation and reloads the saved model token counts.
+- **Save state:** Writes the current simulated token distribution back into the model as a single undoable step. If any changed place exceeds its configured capacity, a dialog lets you **Cancel**, **Clamp to capacity**, or **Save over capacity**.
 - **Step delay** and **Animate steps:** Control playback speed and visual token animation on the canvas.
 
 You can also click directly on an enabled transition on the canvas during simulation to fire it manually.
