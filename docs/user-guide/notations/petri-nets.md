@@ -21,11 +21,11 @@ Click **Model → Simulation** to open the Petri Net simulation toolbar. Simulat
 - **Play (random)** / **Pause:** Continuously fires randomly chosen enabled transitions.
 - **Step (random):** Fires one randomly chosen enabled transition.
 - **Step (all):** Fires all currently enabled transitions in one step.
-- **Reset:** Stops the simulation and reloads the saved model token counts.
-- **Save state:** Writes the current simulated token distribution back into the model as a single undoable step. If any changed place exceeds its configured capacity, a dialog lets you **Cancel**, **Clamp to capacity**, or **Save over capacity**.
+- **Reset:** Stops the simulation and reloads the saved model token counts (also reloads the simulator if the model was edited after stepping).
+- **Save state:** Writes the current simulated token distribution back into the model as a single undoable step. Disabled while the simulation needs a reload after a mid-run edit. If any changed place exceeds its configured capacity, a dialog lets you **Cancel**, **Clamp to capacity**, or **Save over capacity**.
 - **Step delay** and **Animate steps:** Control playback speed and visual token animation on the canvas.
 
-You can also click directly on an enabled transition on the canvas during simulation to fire it manually.
+Editing the model before stepping reloads the simulation automatically; editing after stepping pauses playback and shows a **Reload** banner until you click **Reload** or **Reset**. You can also click directly on an enabled transition on the canvas during simulation to fire it manually.
 
 For general editing, waypoints, layouts, and exports, see [Working with Diagrams](../working-with-diagrams.md) and [Saving and Exporting](../saving-and-exporting.md).
 
