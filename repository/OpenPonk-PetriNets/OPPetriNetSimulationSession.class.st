@@ -71,6 +71,7 @@ OPPetriNetSimulationSession >> resolveOverCapacityFor: aPlaceSimulatorCollection
 OPPetriNetSimulationSession >> saveState [
 
 	| changedSimulators overCapacitySimulators |
+	self isStale ifTrue: [ ^ self ].
 	self invokeCallback: #cancelVisuals.
 	diagramSimulator ifNil: [ ^ self ].
 	changedSimulators := self changedPlaceSimulators.
@@ -80,7 +81,6 @@ OPPetriNetSimulationSession >> saveState [
 	overCapacitySimulators isNotEmpty ifTrue: [
 			(self applyOverCapacityResolutionFor: overCapacitySimulators) ifFalse: [ ^ self ].
 			changedSimulators := self changedPlaceSimulators ].
-	changedSimulators isNotEmpty ifTrue: [ self commitTokenChanges: changedSimulators ].
-	diagramSimulator saveState.
-	self invokeCallback: #stateSaved
+	changedSimulators isNotEmpty ifTrue: [ self withoutModelChangeReactionDo: [ self commitTokenChanges: changedSimulators ] ].
+	self finishSaveState
 ]

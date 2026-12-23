@@ -34,7 +34,9 @@ OPPetriNetPTPlace >> capacity [
 
 { #category : 'accessing' }
 OPPetriNetPTPlace >> capacity: aNumber [
-	capacity := aNumber
+
+	capacity := aNumber.
+	self changed
 ]
 
 { #category : 'initialization' }

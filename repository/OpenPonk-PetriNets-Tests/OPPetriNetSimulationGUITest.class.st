@@ -154,7 +154,8 @@ OPPetriNetSimulationGUITest >> testDefaultOverCapacityDialogWiringAndClosedSessi
 	| dialog closedSession |
 	sourcePlace
 		capacity: 10;
-		tokens: 5.
+		tokens: 5;
+		capacity: 2.
 	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
 
 	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
@@ -163,7 +164,6 @@ OPPetriNetSimulationGUITest >> testDefaultOverCapacityDialogWiringAndClosedSessi
 		description: 'Petri net simulation GUI must wire an over-capacity resolver onto its session'.
 
 	simulationGui session step.
-	sourcePlace capacity: 2.
 
 	dialog := simulationGui newOverCapacitySaveDialogFor: { (simulationGui diagramSimulator simulatorOf: sourcePlace) }.
 	self assert: dialog class identicalTo: OPPetriNetOverCapacitySaveDialog.
@@ -306,11 +306,13 @@ OPPetriNetSimulationGUITest >> testMidSimulationModelEditAndCapacityReductionSur
 			 oldValue: 5
 			 newValue: 2).
 	self assert: sourcePlace tokens equals: 2.
+	self assert: simulationGui session isStale description: 'Editing model tokens after stepping must mark session stale'.
 
 	sourcePlace capacity: 2.
 	warningSignaled := false.
 	[
 		simulationGui session reset.
+		self deny: simulationGui session isStale description: 'Resetting stale simulation must reload cleanly from updated model'.
 		self assert: sourcePlace tokens equals: 2.
 		self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
 		simulationGui close ]
@@ -347,6 +349,73 @@ OPPetriNetSimulationGUITest >> testPlaceShapeSimulatedTokensExcludedFromStonAndC
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testReactivityOnDeleteUndoPropertyEditsAndStaleSaveStateGuard [
+
+	| undoManager sourceViewModel sourceShape transitionShape saveStateButton reloadCount capacityEvents |
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	undoManager := diagramController undoManager.
+	sourceViewModel := diagramController projectController viewModelRegistry viewModelFor: sourcePlace.
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+
+	"capacity: announces OPModelChanged to owning Petri net"
+	capacityEvents := OrderedCollection new.
+	petriNet announcer when: OPModelChanged do: [ :ann | capacityEvents add: ann ] for: self.
+	[ sourcePlace capacity: 10 ] ensure: [ petriNet announcer unsubscribe: self ].
+	self assert: capacityEvents size equals: 1.
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	reloadCount := 0.
+	simulationGui session onReloaded: [
+			reloadCount := reloadCount + 1.
+			simulationGui handleReloaded ].
+
+	"Connected transition delete and undo each coalesce into a single post-transaction reload"
+	undoManager
+		inTransactionLabeled: 'Remove Transition'
+		do: [ undoManager execute: (OPRemoveModelElementCommand model: transition diagramController: diagramController) ].
+	self assert: reloadCount equals: 1.
+	self deny: simulationGui session isStale description: 'Unstepped delete must auto-reload without becoming stale'.
+
+	undoManager undo.
+	self assert: reloadCount equals: 2.
+	transitionShape := (diagramController controllerForModel: transition) roassalShape.
+	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
+
+	"Unstepped property edit (tokens) auto-reloads simulator and canvas"
+	undoManager execute: (OPPropertyChangeCommand
+			 viewModel: sourceViewModel
+			 selector: #tokens
+			 oldValue: 3
+			 newValue: 4).
+	self assert: reloadCount equals: 3.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
+	self assert: sourceShape displayedTokens equals: 4.
+
+	"Step once -> saveState does not mark stale or reload, and returns session to unstepped baseline"
+	simulationGui session step.
+	self assert: simulationGui session hasStepped description: 'Stepping must mark Petri net session as stepped'.
+	simulationGui session saveState.
+	self assert: reloadCount equals: 3.
+	self deny: simulationGui session isStale description: 'Self-initiated saveState must not mark session stale'.
+	self deny: simulationGui session hasStepped description: 'Completed saveState must reset hasStepped'.
+
+	"Step again, then lower capacity -> marks stale and disables Save state"
+	simulationGui session step.
+	saveStateButton := simulationGui buttons detect: [ :each | each label = 'Save state' ].
+	sourcePlace capacity: 2.
+	self assert: simulationGui session isStale description: 'Lowering capacity after step must mark session stale'.
+	self deny: saveStateButton isEnabled description: 'Save state button must be disabled while session is stale'.
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 3.
+
+	"Clicking Reset while stale reloads simulator and re-enables Save state"
+	simulationGui session reset.
+	self deny: simulationGui session isStale description: 'Reset must reload stale Petri net simulation'.
+	self assert: saveStateButton isEnabled description: 'Save state button must re-enable after reload'.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 3
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testSaveStateCreatesSingleUndoableTransactionAndSupportsUndoRedoAndNoOpWhenUnchanged [
 
 	| undoManager sourceShape targetShape |
@@ -371,6 +440,8 @@ OPPetriNetSimulationGUITest >> testSaveStateCreatesSingleUndoableTransactionAndS
 	self assert: targetPlace tokens equals: 2.
 	self assert: undoManager undoStack size equals: 1.
 	self assert: undoManager undoStack last description equals: 'Save simulation state'.
+	self deny: simulationGui session isStale description: 'Self-initiated saveState must not mark session stale'.
+	self deny: simulationGui session hasStepped description: 'Save state must reset session back to unstepped baseline'.
 	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 	self assert: targetShape tokenLabel color equals: simulationGui diagramTheme textColor.
@@ -378,15 +449,24 @@ OPPetriNetSimulationGUITest >> testSaveStateCreatesSingleUndoableTransactionAndS
 	simulationGui session saveState.
 	self assert: undoManager undoStack size equals: 1.
 
+	"Undoing Save state while unstepped auto-reloads simulation and canvas back to restored model tokens"
 	undoManager undo.
 	self assert: sourcePlace tokens equals: 3.
 	self assert: targetPlace tokens equals: 0.
-	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
-	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 3.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 0.
+	self assert: sourceShape displayedTokens equals: 3.
+	self assert: targetShape displayedTokens equals: 0.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: Color transparent.
 
 	undoManager redo.
 	self assert: sourcePlace tokens equals: 1.
 	self assert: targetPlace tokens equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 2.
+	self assert: sourceShape displayedTokens equals: 1.
+	self assert: targetShape displayedTokens equals: 2.
 	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 
@@ -404,7 +484,8 @@ OPPetriNetSimulationGUITest >> testSaveStateOverCapacityResolutionCancelClampSav
 	| undoManager sourceShape targetShape resolvedPlaces |
 	sourcePlace
 		capacity: 10;
-		tokens: 5.
+		tokens: 5;
+		capacity: 2.
 	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
 	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
 	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
@@ -414,9 +495,6 @@ OPPetriNetSimulationGUITest >> testSaveStateOverCapacityResolutionCancelClampSav
 	simulationGui session step.
 	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
 	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
-
-	"Lower source capacity below simulated token count (4 > 2)"
-	sourcePlace capacity: 2.
 
 	"Headless nil resolver defaults safely to #cancel"
 	simulationGui session overCapacityResolver: nil.
@@ -455,6 +533,11 @@ OPPetriNetSimulationGUITest >> testSaveStateOverCapacityResolutionCancelClampSav
 	undoManager undo.
 	self assert: sourcePlace tokens equals: 5.
 	self assert: targetPlace tokens equals: 0.
+
+	"Step again before testing #clamp since undo auto-reloaded simulator back to (5, 0)"
+	simulationGui session step.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
 
 	"#clamp clamps over-capacity places to capacity, updates simulator and canvas, and records one undoable transaction"
 	simulationGui session overCapacityResolver: [ :places | #clamp ].
