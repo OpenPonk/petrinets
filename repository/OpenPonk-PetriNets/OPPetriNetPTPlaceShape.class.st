@@ -36,10 +36,27 @@ OPPetriNetPTPlaceShape >> tokenCircle [
 ]
 
 { #category : 'private' }
+OPPetriNetPTPlaceShape >> tokenCircleColorForAmount: aNumber [
+
+	aNumber isZero ifTrue: [ ^ Color transparent ].
+	^ self isShowingModifiedSimulatedTokens
+		  ifTrue: [ self diagramTheme simulationAccentColor ]
+		  ifFalse: [ self diagramTheme inkColor ]
+]
+
+{ #category : 'private' }
 OPPetriNetPTPlaceShape >> tokenLabel [
 	"returns label element representing amount of tokens"
 
 	^ self tokenGroup second
+]
+
+{ #category : 'private' }
+OPPetriNetPTPlaceShape >> tokenLabelColor [
+
+	^ self isShowingModifiedSimulatedTokens
+		  ifTrue: [ self diagramTheme simulationAccentColor ]
+		  ifFalse: [ self diagramTheme textColor ]
 ]
 
 { #category : 'accessing' }
@@ -57,10 +74,8 @@ OPPetriNetPTPlaceShape >> tokenText: aString [
 { #category : 'rendering' }
 OPPetriNetPTPlaceShape >> updateDetailsFromTheme [
 
-	self tokenCircle color: (self modelElement tokens isZero
-			 ifTrue: [ Color transparent ]
-			 ifFalse: [ self diagramTheme inkColor ]).
-	self tokenLabel color: self diagramTheme textColor.
+	self tokenCircle color: (self tokenCircleColorForAmount: self displayedTokens).
+	self tokenLabel color: self tokenLabelColor.
 	self tokenCircle signalUpdate.
 	self tokenLabel signalUpdate
 ]
@@ -69,11 +84,12 @@ OPPetriNetPTPlaceShape >> updateDetailsFromTheme [
 OPPetriNetPTPlaceShape >> updateTokenAmount: aNumber [
 	"updates token shape and label to show aNumber amount of tokens"
 
-	self tokenCircle color: (aNumber isZero
-			 ifTrue: [ Color transparent ]
-			 ifFalse: [ self diagramTheme inkColor ]).
+	self tokenCircle color: (self tokenCircleColorForAmount: aNumber).
+	self tokenLabel color: self tokenLabelColor.
 	self tokenText: (aNumber < 2
 			 ifTrue: [ '' ]
 			 ifFalse: [ aNumber asString ]).
+	self tokenCircle signalUpdate.
+	self tokenLabel signalUpdate.
 	^ self tokenCircle
 ]

@@ -21,6 +21,12 @@ OPPetriNetSimulator class >> initialClassMapping [
 		yourself
 ]
 
+{ #category : 'accessing' }
+OPPetriNetSimulator >> placeSimulators [
+
+	^ elements select: [ :eachElement | eachElement model isPlace ]
+]
+
 { #category : 'initialization' }
 OPPetriNetSimulator >> setDefaultStepping [
 	"sets default stepping settings"
@@ -43,4 +49,10 @@ OPPetriNetSimulator >> setSteppingAll [
 		setDefaultStepping;
 		orderAny;
 		selectAll
+]
+
+{ #category : 'accessing' }
+OPPetriNetSimulator >> tokensOf: aPlace [
+
+	^ (self simulatorOf: aPlace) petriNetTokens
 ]

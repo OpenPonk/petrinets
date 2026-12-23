@@ -82,8 +82,10 @@ OPPetriNetSimulationGUITest >> tearDown [
 { #category : 'tests' }
 OPPetriNetSimulationGUITest >> testButtonItemsAndDeterministicActions [
 
-	| buttons buttonsByLabel playPauseButton stepRandomButton stepAllButton |
+	| buttons buttonsByLabel playPauseButton stepRandomButton stepAllButton sourceShape targetShape |
 	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
 
 	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
 	self assert: simulationGui simulatorClass identicalTo: OPPetriNetSimulator.
@@ -100,17 +102,36 @@ OPPetriNetSimulationGUITest >> testButtonItemsAndDeterministicActions [
 	self assert: stepAllButton icon equals: (simulationGui iconNamed: #glamorousThrough).
 
 	stepRandomButton performAction.
-	self assert: sourcePlace tokens equals: 2.
-	self assert: targetPlace tokens equals: 1.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+	self assert: sourceShape displayedTokens equals: 2.
+	self assert: targetShape displayedTokens equals: 1.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
 
 	(buttonsByLabel at: 'Save state') performAction.
+	self assert: sourcePlace tokens equals: 2.
+	self assert: targetPlace tokens equals: 1.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+
 	stepAllButton performAction.
-	self assert: sourcePlace tokens equals: 1.
-	self assert: targetPlace tokens equals: 2.
+	self assert: sourcePlace tokens equals: 2.
+	self assert: targetPlace tokens equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 2.
 
 	(buttonsByLabel at: 'Reset') performAction.
 	self assert: sourcePlace tokens equals: 2.
 	self assert: targetPlace tokens equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+	self assert: sourceShape displayedTokens equals: 2.
+	self assert: targetShape displayedTokens equals: 1.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
 
 	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
 	simulationGui diagramSimulator delay: 5000.
@@ -128,12 +149,48 @@ OPPetriNetSimulationGUITest >> testButtonItemsAndDeterministicActions [
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testDefaultOverCapacityDialogWiringAndClosedSessionSafety [
+
+	| dialog closedSession |
+	sourcePlace
+		capacity: 10;
+		tokens: 5.
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	self
+		assert: simulationGui session overCapacityResolver isNotNil
+		description: 'Petri net simulation GUI must wire an over-capacity resolver onto its session'.
+
+	simulationGui session step.
+	sourcePlace capacity: 2.
+
+	dialog := simulationGui newOverCapacitySaveDialogFor: { (simulationGui diagramSimulator simulatorOf: sourcePlace) }.
+	self assert: dialog class identicalTo: OPPetriNetOverCapacitySaveDialog.
+	dialog stub openModal willReturn: nil.
+	(simulationGui stub newOverCapacitySaveDialogFor: Any) willReturn: dialog.
+
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 5.
+	self assert: targetPlace tokens equals: 0.
+	self deny: diagramController undoManager canUndo description: 'Default cancel selection from modal dialog must not save state'.
+
+	closedSession := simulationGui session.
+	simulationGui close.
+	simulationGui clearSimulationVisuals.
+	closedSession saveState.
+	self assert: sourcePlace tokens equals: 5
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnimation [
 
-	| transitionController transitionShape originalBorderColor originalBorderWidth originalFill |
+	| transitionController transitionShape sourceShape targetShape originalBorderColor originalBorderWidth originalFill |
 	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
 	transitionController := diagramController controllerForModel: transition.
 	transitionShape := transitionController roassalShape.
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
 	originalBorderColor := transitionShape borderColor.
 	originalBorderWidth := transitionShape border width.
 	originalFill := transitionShape color.
@@ -151,17 +208,30 @@ OPPetriNetSimulationGUITest >> testEnabledTransitionHighlightAndTwoPhaseStepAnim
 
 	simulationGui session step.
 	simulationGui session step.
-	self assert: sourcePlace tokens equals: 0.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 3.
 	self assert: transitionShape borderColor equals: simulationGui diagramTheme successColor.
 	simulationGui animator completeImmediately.
 	self assert: transitionShape borderColor equals: originalBorderColor.
 	self assert: transitionShape border width equals: originalBorderWidth.
 	self assert: transitionShape color equals: originalFill.
+	self assert: sourceShape displayedTokens equals: 0.
+	self assert: sourceShape tokenCircle color equals: Color transparent.
+	self assert: targetShape displayedTokens equals: 3.
+	self assert: targetShape tokenLabel text equals: '3'.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
 
 	simulationGui close.
 	simulationGui updateSimulationVisuals.
 	self assert: transitionShape borderColor equals: originalBorderColor.
-	self assert: transitionShape border width equals: originalBorderWidth
+	self assert: transitionShape border width equals: originalBorderWidth.
+	self assert: sourceShape displayedTokens equals: 3.
+	self assert: sourceShape tokenLabel text equals: '3'.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape displayedTokens equals: 0.
+	self assert: targetShape tokenCircle color equals: Color transparent
 ]
 
 { #category : 'tests' }
@@ -215,6 +285,199 @@ OPPetriNetSimulationGUITest >> testHighlightSelectionStepAndThemeSwitchNeverLeav
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testMidSimulationModelEditAndCapacityReductionSurviveResetAndCloseWithoutCorruption [
+
+	| undoManager sourceViewModel warningSignaled |
+	sourcePlace
+		capacity: 10;
+		tokens: 5.
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	undoManager := diagramController undoManager.
+	sourceViewModel := diagramController projectController viewModelRegistry viewModelFor: sourcePlace.
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	simulationGui session step.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
+	self assert: sourcePlace tokens equals: 5.
+
+	undoManager execute: (OPPropertyChangeCommand
+			 viewModel: sourceViewModel
+			 selector: #tokens
+			 oldValue: 5
+			 newValue: 2).
+	self assert: sourcePlace tokens equals: 2.
+
+	sourcePlace capacity: 2.
+	warningSignaled := false.
+	[
+		simulationGui session reset.
+		self assert: sourcePlace tokens equals: 2.
+		self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+		simulationGui close ]
+		on: OPPetriNetPlaceOverCapacity
+		do: [ :warning |
+				warningSignaled := true.
+				warning resume ].
+	self deny: warningSignaled description: 'Reset and close must never write stale tokens to the model or signal over-capacity'.
+	self assert: sourcePlace tokens equals: 2.
+
+	undoManager undo.
+	self assert: sourcePlace tokens equals: 5
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testPlaceShapeSimulatedTokensExcludedFromStonAndClearedOnRemoveRender [
+
+	| sourceController sourceShape serialized |
+	sourceController := diagramController showInDiagramModel: sourcePlace.
+	sourceShape := sourceController diagramElement.
+	sourceShape simulatedTokens: 7.
+	self assert: sourceShape simulatedTokens equals: 7.
+	self assert: sourceShape displayedTokens equals: 7.
+	self assert: sourceShape tokenLabel text equals: '7'.
+
+	serialized := STON toString: sourceShape.
+	self
+		deny: (serialized includesSubstring: 'simulatedTokens')
+		description: 'Transient simulatedTokens slot must not serialize into STON'.
+
+	sourceShape removeRender.
+	self assert: sourceShape simulatedTokens identicalTo: nil.
+	self assert: sourceShape displayedTokens equals: 3
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testSaveStateCreatesSingleUndoableTransactionAndSupportsUndoRedoAndNoOpWhenUnchanged [
+
+	| undoManager sourceShape targetShape |
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+	undoManager := diagramController undoManager.
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	simulationGui session saveState.
+	self deny: undoManager canUndo description: 'Save state with no changed places must not create an empty undo entry'.
+
+	simulationGui session step.
+	simulationGui session step.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 2.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 1.
+	self assert: targetPlace tokens equals: 2.
+	self assert: undoManager undoStack size equals: 1.
+	self assert: undoManager undoStack last description equals: 'Save simulation state'.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenLabel color equals: simulationGui diagramTheme textColor.
+
+	simulationGui session saveState.
+	self assert: undoManager undoStack size equals: 1.
+
+	undoManager undo.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
+
+	undoManager redo.
+	self assert: sourcePlace tokens equals: 1.
+	self assert: targetPlace tokens equals: 2.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+
+	undoManager undo.
+	simulationGui close.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: sourceShape displayedTokens equals: 3.
+	self assert: targetShape displayedTokens equals: 0
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testSaveStateOverCapacityResolutionCancelClampSaveOverCapacityAndHeadlessDefault [
+
+	| undoManager sourceShape targetShape resolvedPlaces |
+	sourcePlace
+		capacity: 10;
+		tokens: 5.
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+	undoManager := diagramController undoManager.
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	simulationGui session step.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+
+	"Lower source capacity below simulated token count (4 > 2)"
+	sourcePlace capacity: 2.
+
+	"Headless nil resolver defaults safely to #cancel"
+	simulationGui session overCapacityResolver: nil.
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 5.
+	self assert: targetPlace tokens equals: 0.
+	self deny: undoManager canUndo description: 'Nil resolver must cancel over-capacity save without creating undo entry'.
+
+	"Explicit #cancel reports over-capacity places and leaves model and simulator untouched"
+	resolvedPlaces := nil.
+	simulationGui session overCapacityResolver: [ :places |
+			resolvedPlaces := places.
+			#cancel ].
+	simulationGui session saveState.
+	self assert: resolvedPlaces size equals: 1.
+	self assert: resolvedPlaces first model identicalTo: sourcePlace.
+	self assert: sourcePlace tokens equals: 5.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 4.
+	self deny: undoManager canUndo description: 'Cancel must not modify model or undo stack'.
+
+	"#saveOverCapacity saves tokens > capacity cleanly and supports Undo/Redo without warning popups"
+	simulationGui session overCapacityResolver: [ :places | #saveOverCapacity ].
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 4.
+	self assert: targetPlace tokens equals: 1.
+	self assert: undoManager undoStack size equals: 1.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+
+	undoManager undo.
+	self assert: sourcePlace tokens equals: 5.
+	self assert: targetPlace tokens equals: 0.
+	undoManager redo.
+	self assert: sourcePlace tokens equals: 4.
+	self assert: targetPlace tokens equals: 1.
+	undoManager undo.
+	self assert: sourcePlace tokens equals: 5.
+	self assert: targetPlace tokens equals: 0.
+
+	"#clamp clamps over-capacity places to capacity, updates simulator and canvas, and records one undoable transaction"
+	simulationGui session overCapacityResolver: [ :places | #clamp ].
+	simulationGui session saveState.
+	self assert: sourcePlace tokens equals: 2.
+	self assert: targetPlace tokens equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: sourceShape displayedTokens equals: 2.
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme inkColor.
+	self assert: undoManager undoStack size equals: 1.
+
+	"Clamping when clamped value already matches model produces no empty undo entry while syncing simulator"
+	(simulationGui diagramSimulator simulatorOf: sourcePlace) petriNetTokens: 4.
+	simulationGui updateSimulationVisuals.
+	self assert: sourceShape displayedTokens equals: 4.
+	simulationGui session saveState.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: sourceShape displayedTokens equals: 2.
+	self assert: undoManager undoStack size equals: 1
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testSimulationCommandActivationAndExecution [
 
 	| activation toolContext command |
@@ -261,17 +524,26 @@ OPPetriNetSimulationGUITest >> testStepAllFiresAllEnabledTransitionsAndRestoresD
 	stepRandomButton := buttonsByLabel at: 'Step (random)'.
 
 	stepAllButton performAction.
-	self assert: sourcePlace tokens equals: 2.
-	self assert: targetPlace tokens equals: 1.
-	self assert: secondSourcePlace tokens equals: 2.
-	self assert: secondTargetPlace tokens equals: 1.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: secondSourcePlace tokens equals: 3.
+	self assert: secondTargetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: secondSourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: secondTargetPlace) equals: 1.
 
 	stepRandomButton performAction.
-	self assert: targetPlace tokens + secondTargetPlace tokens equals: 3.
-	self assert: sourcePlace tokens + secondSourcePlace tokens equals: 3.
+	self
+		assert: (simulationGui diagramSimulator tokensOf: targetPlace) + (simulationGui diagramSimulator tokensOf: secondTargetPlace)
+		equals: 3.
+	self
+		assert: (simulationGui diagramSimulator tokensOf: sourcePlace) + (simulationGui diagramSimulator tokensOf: secondSourcePlace)
+		equals: 3.
 
 	simulationGui close.
 	self assert: targetPlace tokens + secondTargetPlace tokens equals: 0.
+	self assert: sourcePlace tokens + secondSourcePlace tokens equals: 6.
 	simulationGui stepAll.
 	self assert: targetPlace tokens + secondTargetPlace tokens equals: 0.
 	self assert: sourcePlace tokens + secondSourcePlace tokens equals: 6
@@ -285,8 +557,10 @@ OPPetriNetSimulationGUITest >> testStepIgnoresHiddenAndUnrenderedElementsSafely 
 	simulationGui animator liveAnimationChecker: [ :canvas | canvas isNotNil ].
 
 	simulationGui session step.
-	self assert: sourcePlace tokens equals: 2.
-	self assert: targetPlace tokens equals: 1.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
 	self assert: simulationGui animator activeAnimation identicalTo: nil.
 
 	diagramController showInDiagramModel: sourcePlace.
@@ -295,15 +569,45 @@ OPPetriNetSimulationGUITest >> testStepIgnoresHiddenAndUnrenderedElementsSafely 
 	transitionController removeRender.
 
 	simulationGui session step.
-	self assert: sourcePlace tokens equals: 1.
-	self assert: targetPlace tokens equals: 2.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 2.
 	self assert: transitionController roassalShape identicalTo: nil
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testSteppingDoesNotMutateModelOrProjectMementoOrUndoStack [
+
+	| mementoBefore mementoAfter sourceShape targetShape |
+	petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+	mementoBefore := diagramController projectController modelMementoFor: petriNet.
+
+	simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+	simulationGui session step.
+
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+	self deny: diagramController undoManager canUndo description: 'Simulation stepping must not push entries onto undo stack'.
+
+	mementoAfter := diagramController projectController modelMementoFor: petriNet.
+	self assert: mementoAfter model identicalTo: mementoBefore model.
+	self assert: (mementoAfter model places detect: [ :each | each name = 'P1' ]) tokens equals: 3.
+	self assert: (mementoAfter model places detect: [ :each | each name = 'P2' ]) tokens equals: 0.
+
+	self assert: sourceShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor.
+	self assert: sourceShape tokenLabel color equals: simulationGui diagramTheme simulationAccentColor.
+	self assert: targetShape tokenCircle color equals: simulationGui diagramTheme simulationAccentColor
 ]
 
 { #category : 'tests' }
 OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlight [
 
-	| secondSourcePlace secondTargetPlace secondTransition transitionController transitionDiagramElement transitionShape secondTransitionShape originalColor originalBorderWidth selectableInteraction transitionHelper playIcon canvasShapes windowsCountAfterFirstClick theme |
+	| secondSourcePlace secondTargetPlace secondTransition transitionController transitionDiagramElement transitionShape secondTransitionShape sourceShape targetShape originalColor originalBorderWidth selectableInteraction transitionHelper playIcon canvasShapes windowsCountAfterFirstClick theme |
 	secondSourcePlace := (OPPetriNetPTPlace named: 'P3')
 		                     tokens: 2;
 		                     yourself.
@@ -321,6 +625,8 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	transitionDiagramElement := transitionController diagramElement.
 	transitionShape := transitionDiagramElement roassalShape.
 	secondTransitionShape := (diagramController controllerForModel: secondTransition) roassalShape.
+	sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+	targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
 	originalColor := transitionShape color.
 	originalBorderWidth := transitionShape border width.
 	selectableInteraction := transitionShape propertyAt: OPRSSelectable.
@@ -338,10 +644,14 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 		                 detect: [ :eachGui | eachGui isOpen and: [ eachGui diagramController == diagramController ] ]
 		                 ifNone: [ self fail: 'Clicking play icon on transition shape must open OPPetriNetSimulationGUI' ].
 	theme := simulationGui diagramTheme.
-	self assert: sourcePlace tokens equals: 2.
-	self assert: targetPlace tokens equals: 1.
-	self assert: secondSourcePlace tokens equals: 2.
-	self assert: secondTargetPlace tokens equals: 0.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: secondSourcePlace) equals: 2.
+	self assert: (simulationGui diagramSimulator tokensOf: secondTargetPlace) equals: 0.
+	self assert: sourceShape displayedTokens equals: 2.
+	self assert: targetShape displayedTokens equals: 1.
 	self assert: transitionShape borderColor equals: theme selectionColor.
 	self assert: transitionShape border width equals: 2.
 	self assert: secondTransitionShape borderColor equals: theme successColor.
@@ -350,14 +660,20 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	windowsCountAfterFirstClick := self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ].
 	transitionHelper announce: RSMouseLeftClick new.
 	self assert: (self currentWorld submorphs count: [ :eachMorph | eachMorph isSystemWindow ]) equals: windowsCountAfterFirstClick.
-	self assert: sourcePlace tokens equals: 1.
-	self assert: targetPlace tokens equals: 2.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 1.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 2.
 	self assert: transitionShape color equals: theme simulationActorFillColor.
 
-	sourcePlace tokens: 0.
 	transitionHelper announce: RSMouseLeftClick new.
-	self assert: sourcePlace tokens equals: 0.
-	self assert: targetPlace tokens equals: 2.
+	simulationGui animator completeImmediately.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 3.
+
+	transitionHelper announce: RSMouseLeftClick new.
+	self assert: (simulationGui diagramSimulator tokensOf: sourcePlace) equals: 0.
+	self assert: (simulationGui diagramSimulator tokensOf: targetPlace) equals: 3.
 
 	selectableInteraction doUnhighlight: transitionShape.
 	canvasShapes := diagramController canvas shapes.
@@ -367,6 +683,10 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self assert: transitionShape borderColor equals: theme inkColor.
 
 	simulationGui close.
+	self assert: sourcePlace tokens equals: 3.
+	self assert: targetPlace tokens equals: 0.
+	self assert: sourceShape displayedTokens equals: 3.
+	self assert: targetShape displayedTokens equals: 0.
 	self assert: transitionShape color equals: originalColor.
 	self assert: transitionShape borderColor equals: theme inkColor.
 	self assert: transitionShape border width equals: originalBorderWidth.

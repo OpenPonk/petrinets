@@ -5,6 +5,9 @@ Manages runtime token state, capacity validation, and token consumption/producti
 Class {
 	#name : 'OPPetriNetPlaceSimulator',
 	#superclass : 'OPPetriNetNodeSimulator',
+	#instVars : [
+		'petriNetTokens'
+	],
 	#category : 'OpenPonk-PetriNets-Simulation',
 	#package : 'OpenPonk-PetriNets',
 	#tag : 'Simulation'
@@ -30,6 +33,13 @@ OPPetriNetPlaceSimulator >> capacity [
 	^ self model capacity
 ]
 
+{ #category : 'initialization' }
+OPPetriNetPlaceSimulator >> initialize [
+
+	super initialize.
+	petriNetTokens := 0
+]
+
 { #category : 'testing' }
 OPPetriNetPlaceSimulator >> isSimulable [
 	^ false
@@ -42,20 +52,30 @@ OPPetriNetPlaceSimulator >> isSteppable [
 
 { #category : 'actions' }
 OPPetriNetPlaceSimulator >> loadState [
-	"loads state of model into simulator"
+	"Reloads runtime token count from the live place model without mutating the model."
 
 	super loadState.
-	model tokens: startingModel tokens
+	petriNetTokens := self model tokens
+]
+
+{ #category : 'accessing' }
+OPPetriNetPlaceSimulator >> model: aPlace [
+
+	super model: aPlace.
+	petriNetTokens := aPlace tokens
 ]
 
 { #category : 'integer tokens' }
 OPPetriNetPlaceSimulator >> petriNetTokens [
-	^ self model tokens
+
+	^ petriNetTokens
 ]
 
 { #category : 'integer tokens' }
 OPPetriNetPlaceSimulator >> petriNetTokens: anInteger [
-	self model tokens: anInteger
+
+	self assert: anInteger >= 0 description: 'Amount of tokens cannot be negative'.
+	petriNetTokens := anInteger
 ]
 
 { #category : 'integer tokens' }

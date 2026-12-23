@@ -34,10 +34,50 @@ OPPetriNetSimulationGUI >> buttonItems [
 		  self newSaveStateButton }
 ]
 
+{ #category : 'private - hooks' }
+OPPetriNetSimulationGUI >> clearSimulationVisuals [
+
+	super clearSimulationVisuals.
+	(diagramController isNil or: [ diagramSimulator isNil ]) ifTrue: [ ^ self ].
+	diagramSimulator placeSimulators do: [ :eachPlaceSimulator |
+			diagramController
+				controllerForModel: eachPlaceSimulator model
+				ifFound: [ :placeController | placeController diagramElement ifExists: [ :placeShape | placeShape clearSimulatedTokens ] ] ]
+]
+
+{ #category : 'private - updating' }
+OPPetriNetSimulationGUI >> connectSessionCallbacks [
+
+	super connectSessionCallbacks.
+	session overCapacityResolver: [ :overCapacitySimulators | self promptOverCapacitySaveFor: overCapacitySimulators ]
+]
+
 { #category : 'accessing' }
 OPPetriNetSimulationGUI >> diagramTheme [
 
+	diagramController ifNil: [ ^ OPDiagramTheme current ].
 	^ diagramController diagramElement ifExists: [ :diagram | diagram diagramTheme ] else: [ OPDiagramTheme current ]
+]
+
+{ #category : 'private - updating' }
+OPPetriNetSimulationGUI >> newOverCapacitySaveDialogFor: aPlaceSimulatorCollection [
+
+	^ OPPetriNetOverCapacitySaveDialog overCapacityPlaces: aPlaceSimulatorCollection
+]
+
+{ #category : 'private - updating' }
+OPPetriNetSimulationGUI >> promptOverCapacitySaveFor: aPlaceSimulatorCollection [
+
+	| dialog |
+	dialog := self newOverCapacitySaveDialogFor: aPlaceSimulatorCollection.
+	dialog openModal.
+	^ dialog selectedAction
+]
+
+{ #category : 'private - hooks' }
+OPPetriNetSimulationGUI >> sessionClass [
+
+	^ OPPetriNetSimulationSession
 ]
 
 { #category : 'private - hooks' }
@@ -61,12 +101,21 @@ OPPetriNetSimulationGUI >> supportsSavingState [
 	^ true
 ]
 
+{ #category : 'private - updating' }
+OPPetriNetSimulationGUI >> updateSimulatedPlaceShapes [
+
+	diagramSimulator placeSimulators do: [ :eachPlaceSimulator |
+			diagramController controllerForModel: eachPlaceSimulator model ifFound: [ :placeController |
+				placeController diagramElement ifExists: [ :placeShape | placeShape simulatedTokens: eachPlaceSimulator petriNetTokens ] ] ]
+]
+
 { #category : 'private - hooks' }
 OPPetriNetSimulationGUI >> updateSimulationVisuals [
 
-	(diagramSimulator isNil or: [ highlighter isNil ]) ifTrue: [ ^ self ].
+	(diagramController isNil or: [ diagramSimulator isNil or: [ highlighter isNil ] ]) ifTrue: [ ^ self ].
 	highlighter replaceHighlightsDuring: [
 			diagramSimulator simulableElementsDo: [ :eachElement |
 					eachElement isSteppable ifTrue: [
-						highlighter highlightStrokeOfModel: eachElement model color: self diagramTheme successColor width: 2 ] ] ]
+						highlighter highlightStrokeOfModel: eachElement model color: self diagramTheme successColor width: 2 ] ] ].
+	self updateSimulatedPlaceShapes
 ]

@@ -215,6 +215,86 @@ OPPetriNetThemeTest >> testShapesTokensArcsAndSelectionRenderAndSwitchThemeLive 
 ]
 
 { #category : 'tests' }
+OPPetriNetThemeTest >> testSimulatedTokensUseSimulationAccentColorAndSwitchThemeLive [
+
+	| lightTheme darkTheme petriNet sourcePlace targetPlace transition project diagram projectController plugin editor diagramController simulationGui sourceShape targetShape |
+	lightTheme := OPDiagramTheme light.
+	darkTheme := OPDiagramTheme dark.
+	petriNet := OPPetriNet named: 'Simulated Token Theme Net'.
+	sourcePlace := (OPPetriNetPTPlace named: 'P1')
+		               tokens: 3;
+		               yourself.
+	targetPlace := OPPetriNetPTPlace named: 'P2'.
+	transition := OPPetriNetTransition named: 'T1'.
+	petriNet
+		add: sourcePlace;
+		add: targetPlace;
+		add: transition;
+		add: (OPPetriNetNormalArc from: sourcePlace to: transition);
+		add: (OPPetriNetNormalArc from: transition to: targetPlace).
+
+	project := OPProject named: 'Petri Net Simulated Token Theme Test'.
+	project addModel: petriNet.
+	diagram := OPOpenPonkDiagram forModelElement: petriNet.
+	project addDiagram: diagram.
+	projectController := OPProjectController forProject: project.
+	plugin := OPPluginRegistry default plugins detect: [ :eachPlugin | eachPlugin isKindOf: OPPetriNetsPlugin ].
+	editor := OPEditor on: plugin.
+	diagramController := OPPetriNetController new.
+	projectController addDiagramController: diagramController.
+	diagramController
+		editor: editor;
+		canvasPresenter: (OPCanvasPresenter new
+				 canvas: RSCanvas new;
+				 yourself);
+		diagramElement: diagram;
+		model: petriNet.
+
+	OPDiagramTheme use: lightTheme during: [
+			petriNet elements do: [ :eachElement | diagramController showInDiagramModel: eachElement ].
+			sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+			targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+			simulationGui := OPPetriNetSimulationGUI diagramController: diagramController.
+			[
+				self assert: sourceShape tokenCircle color equals: lightTheme inkColor.
+				self assert: sourceShape tokenLabel color equals: lightTheme textColor.
+				self assert: sourceShape tokenLabel text equals: '3'.
+				self assert: targetShape tokenCircle color equals: Color transparent.
+
+				simulationGui session step.
+				self assert: sourceShape tokenCircle color equals: lightTheme simulationAccentColor.
+				self assert: sourceShape tokenLabel color equals: lightTheme simulationAccentColor.
+				self assert: sourceShape tokenLabel text equals: '2'.
+				self assert: targetShape tokenCircle color equals: lightTheme simulationAccentColor.
+				self assert: targetShape tokenLabel text equals: ''.
+
+				simulationGui session step.
+				self assert: targetShape tokenCircle color equals: lightTheme simulationAccentColor.
+				self assert: targetShape tokenLabel color equals: lightTheme simulationAccentColor.
+				self assert: targetShape tokenLabel text equals: '2'.
+
+				OPDiagramTheme use: darkTheme during: [
+						diagram updateRenderFromTheme.
+						diagramController refreshHighlightersAfterThemeChange.
+						OPDiagramTheme announceThemeChanged.
+
+						self assert: sourceShape tokenCircle color equals: darkTheme simulationAccentColor.
+						self assert: sourceShape tokenLabel color equals: darkTheme simulationAccentColor.
+						self assert: targetShape tokenCircle color equals: darkTheme simulationAccentColor.
+						self assert: targetShape tokenLabel color equals: darkTheme simulationAccentColor.
+						self assert: targetShape tokenLabel text equals: '2'.
+
+						simulationGui close.
+						self assert: sourceShape tokenCircle color equals: darkTheme inkColor.
+						self assert: sourceShape tokenLabel color equals: darkTheme textColor.
+						self assert: sourceShape tokenLabel text equals: '3'.
+						self assert: targetShape tokenCircle color equals: Color transparent.
+						self assert: targetShape tokenLabel color equals: darkTheme textColor.
+						self assert: targetShape tokenLabel text equals: '' ] ] ensure: [
+				(simulationGui isNotNil and: [ simulationGui isOpen ]) ifTrue: [ simulationGui close ] ] ]
+]
+
+{ #category : 'tests' }
 OPPetriNetThemeTest >> testSimulationGUIHighlightsUseDiagramThemeAndRefreshLive [
 
 	| lightTheme darkTheme petriNet sourcePlace targetPlace transition project diagram projectController plugin editor diagramController simulationGui transitionShape unboundController stepAllButton initialIcon |

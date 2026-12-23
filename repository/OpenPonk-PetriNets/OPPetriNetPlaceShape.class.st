@@ -6,7 +6,8 @@ Class {
 	#name : 'OPPetriNetPlaceShape',
 	#superclass : 'OPPetriNetNodeShape',
 	#instVars : [
-		'tokenGroup'
+		'tokenGroup',
+		'simulatedTokens'
 	],
 	#category : 'OpenPonk-PetriNets-DiagramElements',
 	#package : 'OpenPonk-PetriNets',
@@ -26,6 +27,12 @@ OPPetriNetPlaceShape >> attachedShapes [
 	^ super attachedShapes , { tokenGroup }
 ]
 
+{ #category : 'actions' }
+OPPetriNetPlaceShape >> clearSimulatedTokens [
+
+	self simulatedTokens: nil
+]
+
 { #category : 'private' }
 OPPetriNetPlaceShape >> createTokenGroup [
 
@@ -37,11 +44,24 @@ OPPetriNetPlaceShape >> createTokenGroup [
 	^ tokenGroup := RSGroup with: circle
 ]
 
+{ #category : 'accessing' }
+OPPetriNetPlaceShape >> displayedTokens [
+
+	^ simulatedTokens ifNil: [ self modelElement tokens ]
+]
+
+{ #category : 'testing' }
+OPPetriNetPlaceShape >> isShowingModifiedSimulatedTokens [
+
+	^ simulatedTokens isNotNil and: [ simulatedTokens ~= self modelElement tokens ]
+]
+
 { #category : 'removing' }
 OPPetriNetPlaceShape >> removeRender [
 
 	super removeRender.
-	tokenGroup := nil
+	tokenGroup := nil.
+	simulatedTokens := nil
 ]
 
 { #category : 'rendering' }
@@ -61,6 +81,19 @@ OPPetriNetPlaceShape >> renderShapeDetails [
 	RSLocation new stick: self tokenCircle on: self roassalShape
 ]
 
+{ #category : 'accessing' }
+OPPetriNetPlaceShape >> simulatedTokens [
+
+	^ simulatedTokens
+]
+
+{ #category : 'accessing' }
+OPPetriNetPlaceShape >> simulatedTokens: anIntegerOrNil [
+
+	simulatedTokens := anIntegerOrNil.
+	self isRendered ifTrue: [ self updateTokenAmount: self displayedTokens ]
+]
+
 { #category : 'private' }
 OPPetriNetPlaceShape >> tokenCircle [
 	"returns circle element representing presence of token(s)"
@@ -77,8 +110,7 @@ OPPetriNetPlaceShape >> tokenGroup [
 { #category : 'rendering' }
 OPPetriNetPlaceShape >> updateRenderFromModel [
 
-	self updateTokenAmount: self modelElement tokens.
-	
+	self updateTokenAmount: self displayedTokens.
 	super updateRenderFromModel
 ]
 
