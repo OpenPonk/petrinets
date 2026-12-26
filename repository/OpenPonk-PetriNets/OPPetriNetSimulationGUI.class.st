@@ -62,7 +62,7 @@ OPPetriNetSimulationGUI >> diagramTheme [
 { #category : 'private - hooks' }
 OPPetriNetSimulationGUI >> handleElementRendered: aController [
 
-	diagramSimulator ifNil: [ ^ self ].
+	(diagramSimulator isNil or: [ session isNotNil and: [ session isStale ] ]) ifTrue: [ ^ self ].
 	diagramSimulator placeSimulators
 		detect: [ :eachPlaceSimulator | eachPlaceSimulator model == aController model ]
 		ifFound: [ :placeSimulator |

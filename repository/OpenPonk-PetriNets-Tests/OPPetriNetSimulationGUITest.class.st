@@ -718,6 +718,50 @@ OPPetriNetSimulationGUITest >> testSimulationCommandActivationAndExecution [
 ]
 
 { #category : 'tests' }
+OPPetriNetSimulationGUITest >> testStaleEditRestoresLiveTokensAndReshowWhileStaleDoesNotRepaintSimulatedTokens [
+
+	| undoManager sourceViewModel sourceShape targetShape reshownShape |
+	diagramController showAllElements.
+	simulationGui := OPPetriNetSimulationGUI new.
+	simulationGui diagramController: diagramController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	[
+		simulationGui session step.
+		sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+		self assert: sourceShape displayedTokens equals: 2.
+		self assert: targetShape displayedTokens equals: 1.
+
+		undoManager := diagramController undoManager.
+		sourceViewModel := diagramController projectController viewModelRegistry viewModelFor: sourcePlace.
+		undoManager execute: (OPPropertyChangeCommand
+				 viewModel: sourceViewModel
+				 selector: #tokens
+				 oldValue: 3
+				 newValue: 5).
+
+		self assert: simulationGui session isStale description: 'Editing place tokens after step must mark session stale'.
+		self assert: sourceShape simulatedTokens identicalTo: nil.
+		self assert: sourceShape displayedTokens equals: 5.
+		self assert: sourceShape tokenLabel text equals: '5'.
+		self assert: sourceShape tokenCircle color equals: sourceShape diagramTheme inkColor.
+		self assert: targetShape simulatedTokens identicalTo: nil.
+		self assert: targetShape displayedTokens equals: 0.
+		self assert: targetShape tokenCircle color equals: Color transparent.
+
+		undoManager
+			inTransactionLabeled: 'Hide place while stale'
+			do: [ undoManager execute: (OPHideDiagramElementCommand model: sourcePlace diagramController: diagramController) ].
+		undoManager
+			inTransactionLabeled: 'Show place while stale'
+			do: [ undoManager execute: (OPShowDiagramElementCommand model: sourcePlace diagramController: diagramController) ].
+		reshownShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		self assert: reshownShape simulatedTokens identicalTo: nil.
+		self assert: reshownShape displayedTokens equals: 5.
+		self assert: reshownShape tokenCircle color equals: reshownShape diagramTheme inkColor ] ensure: [ simulationGui closed ]
+]
+
+{ #category : 'tests' }
 OPPetriNetSimulationGUITest >> testStepAllFiresAllEnabledTransitionsAndRestoresDefaultStepping [
 
 	| secondSourcePlace secondTargetPlace secondTransition buttonsByLabel stepAllButton stepRandomButton |
@@ -907,4 +951,46 @@ OPPetriNetSimulationGUITest >> testTransitionShapeHighlightPlayClickAndUnhighlig
 	self assert: transitionShape borderColor equals: theme inkColor.
 	self assert: transitionShape border width equals: originalBorderWidth.
 	self assert: secondTransitionShape borderColor equals: theme inkColor
+]
+
+{ #category : 'tests' }
+OPPetriNetSimulationGUITest >> testWithoutHighlightsDoSuspendsSimulatedTokensAndRestoresAfterExport [
+
+	| sourceShape targetShape |
+	diagramController showAllElements.
+	simulationGui := OPPetriNetSimulationGUI new.
+	simulationGui diagramController: diagramController.
+	simulationGui session uiDispatcher: [ :aBlock | aBlock value ].
+	[
+		simulationGui session step.
+		sourceShape := (diagramController controllerForModel: sourcePlace) diagramElement.
+		targetShape := (diagramController controllerForModel: targetPlace) diagramElement.
+		sourceShape resumeSimulatedTokens.
+		self deny: sourceShape isSimulatedTokensSuspended description: 'Resuming unsuspended place shape must be an idempotent no-op'.
+		self assert: sourceShape displayedTokens equals: 2.
+		self assert: sourceShape tokenCircle color equals: sourceShape diagramTheme simulationAccentColor.
+		self assert: targetShape displayedTokens equals: 1.
+
+		diagramController withoutHighlightsDo: [
+				diagramController withoutHighlightsDo: [
+						self assert: sourceShape displayedTokens equals: 3.
+						self assert: sourceShape tokenLabel text equals: '3'.
+						self
+							deny: sourceShape isShowingModifiedSimulatedTokens
+							description: 'Export suspension must suppress simulated token highlight flag'.
+						self assert: sourceShape tokenCircle color equals: sourceShape diagramTheme inkColor.
+						self assert: sourceShape tokenLabel color equals: sourceShape diagramTheme textColor.
+						self assert: targetShape displayedTokens equals: 0.
+						self assert: targetShape tokenCircle color equals: Color transparent ].
+				self assert: sourceShape displayedTokens equals: 3 ].
+
+		self assert: sourceShape displayedTokens equals: 2.
+		self assert: sourceShape tokenLabel text equals: '2'.
+		self
+			assert: sourceShape isShowingModifiedSimulatedTokens
+			description: 'Exiting export suspension must restore simulated token highlight flag'.
+		self assert: sourceShape tokenCircle color equals: sourceShape diagramTheme simulationAccentColor.
+		self assert: targetShape displayedTokens equals: 1.
+		self assert: targetShape tokenCircle color equals: targetShape diagramTheme simulationAccentColor ] ensure: [
+		simulationGui closed ]
 ]

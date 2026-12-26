@@ -52,3 +52,14 @@ OPPetriNetController >> initializePalette: aPalette [
 			factory: [ OPPetriNetResetArcController new ]
 			icon: OPPetriNetsIcons resetArcIcon
 ]
+
+{ #category : 'highlighting' }
+OPPetriNetController >> withoutHighlightsDo: aBlock [
+
+	| placeShapes |
+	placeShapes := self controllers
+		               select: [ :eachController | eachController diagramElement isKindOf: OPPetriNetPlaceShape ]
+		               thenCollect: #diagramElement.
+	placeShapes do: [ :eachShape | eachShape suspendSimulatedTokens ].
+	^ [ super withoutHighlightsDo: aBlock ] ensure: [ placeShapes do: [ :eachShape | eachShape resumeSimulatedTokens ] ]
+]
