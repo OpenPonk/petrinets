@@ -31,3 +31,9 @@ OPPetriNetResetArcSimulator >> isEnabled [
 
 	^ true
 ]
+
+{ #category : 'testing' }
+OPPetriNetResetArcSimulator >> isResetArc [
+
+	^ true
+]

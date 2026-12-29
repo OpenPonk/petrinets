@@ -115,6 +115,63 @@ OPPetriNetTest >> testNodeTopologyWithoutOwnerAndRemovedFrom [
 ]
 
 { #category : 'tests' }
+OPPetriNetTest >> testOverCapacityWarningHasReadableDefaultMessageText [
+
+	| place warningMessage unnamedPlace unnamedMessage bareMessage customWarning |
+	place := OPPetriNetPTPlace named: 'P1'.
+	place capacity: 3.
+	warningMessage := nil.
+	[ place tokens: 5 ]
+		on: OPPetriNetPlaceOverCapacity
+		do: [ :warning |
+				warningMessage := warning messageText.
+				warning resume ].
+	self denyEmpty: warningMessage.
+	self assert: (warningMessage includesSubstring: 'P1') description: 'Over-capacity warning message should include place name'.
+	self assert: (warningMessage includesSubstring: '3') description: 'Over-capacity warning message should include place capacity'.
+
+	unnamedPlace := OPPetriNetPTPlace new.
+	unnamedPlace capacity: 2.
+	unnamedMessage := nil.
+	[ unnamedPlace tokens: 4 ]
+		on: OPPetriNetPlaceOverCapacity
+		do: [ :warning |
+				unnamedMessage := warning messageText.
+				warning resume ].
+	self assert: (unnamedMessage includesSubstring: 'unnamed') description: 'Unnamed place warning should report unnamed'.
+	self assert: (unnamedMessage includesSubstring: '2') description: 'Unnamed place warning should include capacity'.
+
+	bareMessage := OPPetriNetPlaceOverCapacity new messageText.
+	self denyEmpty: bareMessage.
+
+	customWarning := OPPetriNetPlaceOverCapacity new
+		                 messageText: 'Custom over-capacity notice';
+		                 yourself.
+	self assert: customWarning messageText equals: 'Custom over-capacity notice'
+]
+
+{ #category : 'tests' }
+OPPetriNetTest >> testPlaceCapacityRejectsNegativeAndHasLimitedCapacity [
+
+	| place |
+	place := OPPetriNetPTPlace named: 'P1'.
+	self deny: place hasLimitedCapacity description: 'New place must default to unlimited capacity'.
+
+	place capacity: 5.
+	self assert: place hasLimitedCapacity description: 'Finite capacity must report limited capacity'.
+	self assert: place capacity equals: 5.
+
+	place capacity: 0.
+	self assert: place hasLimitedCapacity description: 'Zero capacity must report limited capacity'.
+
+	self should: [ place capacity: -1 ] raise: AssertionFailure.
+	self assert: place capacity equals: 0.
+
+	place noCapacity.
+	self deny: place hasLimitedCapacity description: 'Resetting to noCapacity must report unlimited capacity'
+]
+
+{ #category : 'tests' }
 OPPetriNetTest >> testPlaceTokensCapacityAndOverCapacityWarning [
 
 	| place signaledPlace |

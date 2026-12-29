@@ -20,6 +20,23 @@ OPPetriNetPlaceOverCapacity class >> signalPlace: aPlace [
 ]
 
 { #category : 'accessing' }
+OPPetriNetPlaceOverCapacity >> messageText [
+
+	| placeName |
+	messageText ifNotNil: [ ^ messageText ].
+	place ifNil: [ ^ 'Place tokens exceed capacity' ].
+	placeName := (place name isNil or: [ place name trimBoth isEmpty ])
+		             ifTrue: [ 'unnamed' ]
+		             ifFalse: [ place name ].
+	^ String streamContents: [ :stream |
+			  stream nextPutAll: 'Place '.
+			  stream nextPutAll: placeName.
+			  stream nextPutAll: ' tokens exceed capacity ('.
+			  stream print: place capacity.
+			  stream nextPut: $) ]
+]
+
+{ #category : 'accessing' }
 OPPetriNetPlaceOverCapacity >> place [
 	^ place
 ]

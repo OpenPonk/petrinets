@@ -40,3 +40,9 @@ OPPetriNetNormalArcSimulator >> isEnabled [
 	^ (self source canSendPetriNetTokens: self model weight)
 		and: [ self target canReceivePetriNetTokens: self model weight ]
 ]
+
+{ #category : 'testing' }
+OPPetriNetNormalArcSimulator >> transferredTokens [
+
+	^ self model weight
+]

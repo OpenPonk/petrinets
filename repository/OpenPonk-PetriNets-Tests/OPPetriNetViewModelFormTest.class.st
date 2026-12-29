@@ -25,6 +25,37 @@ OPPetriNetViewModelFormTest >> testNodeViewModelRegistersBindingForName [
 ]
 
 { #category : 'tests' }
+OPPetriNetViewModelFormTest >> testPlaceAndArcFormsIgnoreInvalidTypedNumberInput [
+
+	| place placeViewModel placeForm tokensInput capacityInput arc arcViewModel arcForm weightInput |
+	place := OPPetriNetPTPlace named: 'P1'.
+	place
+		tokens: 2;
+		capacity: 5.
+	placeViewModel := OPPetriNetPlaceViewModel new model: place.
+	placeForm := OPPropertiesForm new.
+	placeForm viewModel: placeViewModel.
+	tokensInput := (placeForm bindings detect: [ :eachBinding | eachBinding selector = #tokens ]) presenter.
+	capacityInput := (placeForm bindings detect: [ :eachBinding | eachBinding selector = #capacity ]) presenter.
+
+	tokensInput text: '-1'.
+	self assert: place tokens equals: 2.
+	capacityInput text: '-5'.
+	self assert: place capacity equals: 5.
+
+	arc := OPPetriNetNormalArc from: place to: (OPPetriNetTransition named: 'T1').
+	arc weight: 3.
+	arcViewModel := OPPetriNetWeightedArcViewModel new model: arc.
+	arcForm := OPPropertiesForm new.
+	arcForm viewModel: arcViewModel.
+	weightInput := (arcForm bindings detect: [ :eachBinding | eachBinding selector = #weight ]) presenter.
+
+	#( '' '0' '-2' 'abc' ) do: [ :invalidText |
+			weightInput text: invalidText.
+			self assert: arc weight equals: 3 ]
+]
+
+{ #category : 'tests' }
 OPPetriNetViewModelFormTest >> testPlaceViewModelBindsTokensAndCapacity [
 
 	| form viewModel model |
@@ -35,15 +66,104 @@ OPPetriNetViewModelFormTest >> testPlaceViewModelBindsTokensAndCapacity [
 	viewModel := OPPetriNetPlaceViewModel new model: model.
 	form := OPPropertiesForm new.
 	viewModel buildEditorForm: form.
-	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #capacity ).
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity #capacity ).
 	self assert: (form bindings collect: #class as: Array) equals: {
 			OPFormTextBinding.
 			OPFormNumberBinding.
+			OPFormCheckboxBinding.
 			OPFormNumberBinding }.
 	self assert: (form bindings collect: [ :eachBinding | eachBinding presenter class ] as: Array) equals: {
 			SpTextInputFieldPresenter.
 			SpNumberInputFieldPresenter.
+			SpCheckBoxPresenter.
 			SpNumberInputFieldPresenter }
+]
+
+{ #category : 'tests' }
+OPPetriNetViewModelFormTest >> testPlaceViewModelHidesCapacityWhenUnlimitedAndTogglesWithUndoRedo [
+
+	| form viewModel model undoManager limitedCheckbox capacityInput bindingsBeforeEdit |
+	model := OPPetriNetPTPlace named: 'P1'.
+	model tokens: 3.
+	viewModel := OPPetriNetPlaceViewModel new model: model.
+	undoManager := OPUndoManager new.
+	form := OPPropertiesForm new.
+	form undoManager: undoManager.
+	form viewModel: viewModel.
+
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity ).
+	limitedCheckbox := (form bindings detect: [ :eachBinding | eachBinding selector = #hasLimitedCapacity ]) presenter.
+	self deny: limitedCheckbox state description: 'Unlimited place must show unchecked Limited capacity checkbox'.
+
+	limitedCheckbox state: true.
+	self assert: model capacity equals: 3.
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity #capacity ).
+	capacityInput := (form bindings detect: [ :eachBinding | eachBinding selector = #capacity ]) presenter.
+	self assert: capacityInput number equals: 3.
+
+	bindingsBeforeEdit := form bindings copy.
+	capacityInput text: '8'.
+	self assert: model capacity equals: 8.
+	self assert: form bindings asArray equals: bindingsBeforeEdit asArray.
+
+	limitedCheckbox := (form bindings detect: [ :eachBinding | eachBinding selector = #hasLimitedCapacity ]) presenter.
+	limitedCheckbox state: false.
+	self assert: model capacity equals: SmallInteger maxVal.
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity ).
+
+	undoManager undo.
+	self assert: model capacity equals: 8.
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity #capacity ).
+	self assert: (form bindings detect: [ :eachBinding | eachBinding selector = #capacity ]) presenter number equals: 8.
+
+	bindingsBeforeEdit := form bindings copy.
+	undoManager undo.
+	self assert: model capacity equals: 3.
+	self assert: form bindings asArray equals: bindingsBeforeEdit asArray.
+	self assert: (form bindings detect: [ :eachBinding | eachBinding selector = #capacity ]) presenter number equals: 3.
+
+	undoManager undo.
+	self assert: model capacity equals: SmallInteger maxVal.
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity ).
+
+	undoManager redo.
+	self assert: model capacity equals: 3.
+	self assert: (form bindings collect: #selector as: Array) equals: #( #name #tokens #hasLimitedCapacity #capacity )
+]
+
+{ #category : 'tests' }
+OPPetriNetViewModelFormTest >> testPlaceViewModelTokensOverCapacityEditAndUndoDoNotSignalWarning [
+
+	| form viewModel model undoManager tokensInput signaled |
+	model := OPPetriNetPTPlace named: 'P1'.
+	model
+		capacity: 5;
+		tokens: 2.
+	viewModel := OPPetriNetPlaceViewModel new model: model.
+	undoManager := OPUndoManager new.
+	form := OPPropertiesForm new.
+	form undoManager: undoManager.
+	form viewModel: viewModel.
+	tokensInput := (form bindings detect: [ :eachBinding | eachBinding selector = #tokens ]) presenter.
+
+	signaled := false.
+	[
+		tokensInput text: '10'.
+		self assert: model tokens equals: 10.
+		undoManager clear.
+		tokensInput text: '1'.
+		self assert: model tokens equals: 1.
+		undoManager undo.
+		self assert: model tokens equals: 10.
+		undoManager redo.
+		self assert: model tokens equals: 1 ]
+		on: OPPetriNetPlaceOverCapacity
+		do: [ :warning |
+				signaled := true.
+				warning resume ].
+	self
+		deny: signaled
+		description: 'Properties form token edits and undo/redo must resume over-capacity warnings without popping a modal'
 ]
 
 { #category : 'tests' }

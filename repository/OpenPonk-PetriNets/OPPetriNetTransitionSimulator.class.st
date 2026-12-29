@@ -14,6 +14,29 @@ Class {
 }
 
 { #category : 'testing' }
+OPPetriNetTransitionSimulator >> areIncomingArcsEnabled [
+
+	| requiredByPlace |
+	(incoming allSatisfy: #isEnabled) ifFalse: [ ^ false ].
+	requiredByPlace := IdentityDictionary new.
+	incoming do: [ :eachArc |
+			eachArc transferredTokens > 0 ifTrue: [
+				requiredByPlace at: eachArc source put: (requiredByPlace at: eachArc source ifAbsent: [ 0 ]) + eachArc transferredTokens ] ].
+	^ requiredByPlace associations allSatisfy: [ :eachEntry | eachEntry key canSendPetriNetTokens: eachEntry value ]
+]
+
+{ #category : 'testing' }
+OPPetriNetTransitionSimulator >> areOutgoingArcsEnabled [
+
+	| producedByPlace |
+	(outgoing allSatisfy: #isEnabled) ifFalse: [ ^ false ].
+	producedByPlace := IdentityDictionary new.
+	outgoing do: [ :eachArc |
+		producedByPlace at: eachArc target put: (producedByPlace at: eachArc target ifAbsent: [ 0 ]) + eachArc transferredTokens ].
+	^ producedByPlace associations allSatisfy: [ :eachEntry | eachEntry key canReceivePetriNetTokens: eachEntry value ]
+]
+
+{ #category : 'testing' }
 OPPetriNetTransitionSimulator >> canReceivePetriNetTokens: anAmount [
 	^ true
 ]
@@ -30,10 +53,11 @@ OPPetriNetTransitionSimulator >> fire [
 
 { #category : 'actions' }
 OPPetriNetTransitionSimulator >> fireIncoming [
-	self isEnabled
-		ifFalse: [ ^ self ].
+
+	self isEnabled ifFalse: [ ^ self ].
 	firing := true.
-	self incomingDo: [ :arc | arc handleFire ]
+	self incomingDo: [ :eachArc | eachArc isResetArc ifFalse: [ eachArc handleFire ] ].
+	self incomingDo: [ :eachArc | eachArc isResetArc ifTrue: [ eachArc handleFire ] ]
 ]
 
 { #category : 'actions' }
@@ -54,7 +78,7 @@ OPPetriNetTransitionSimulator >> initialize [
 OPPetriNetTransitionSimulator >> isEnabled [
 	"can be fired?"
 
-	^ (incoming allSatisfy: [ :arc | arc isEnabled ]) and: [ outgoing allSatisfy: [ :arc | arc isEnabled ] ]
+	^ self areIncomingArcsEnabled and: [ self areOutgoingArcsEnabled ]
 ]
 
 { #category : 'testing' }

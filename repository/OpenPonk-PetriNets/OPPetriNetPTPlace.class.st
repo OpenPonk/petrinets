@@ -35,8 +35,15 @@ OPPetriNetPTPlace >> capacity [
 { #category : 'accessing' }
 OPPetriNetPTPlace >> capacity: aNumber [
 
+	self assert: aNumber >= 0 description: 'Capacity cannot be negative'.
 	capacity := aNumber.
 	self changed
+]
+
+{ #category : 'testing' }
+OPPetriNetPTPlace >> hasLimitedCapacity [
+
+	^ capacity < SmallInteger maxVal
 ]
 
 { #category : 'initialization' }

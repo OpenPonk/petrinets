@@ -86,6 +86,105 @@ OPPetriNetTransitionSimulatorTest >> testFiring [
 ]
 
 { #category : 'tests' }
+OPPetriNetTransitionSimulatorTest >> testParallelIncomingNormalArcsAggregateRequiredTokens [
+
+	| secondIncomingArc |
+	secondIncomingArc := OPPetriNetNormalArc new
+		                     weight: 1;
+		                     yourself.
+	(OPPetriNetNormalArcSimulator model: secondIncomingArc)
+		source: inc;
+		target: simulator.
+
+	inc petriNetTokens: 1.
+	self
+		deny: simulator isEnabled
+		description: 'Transition with two weight-1 incoming arcs from one place must not be enabled with only 1 token'.
+
+	inc petriNetTokens: 2.
+	self
+		assert: simulator isEnabled
+		description: 'Transition with two weight-1 incoming arcs from one place must be enabled with 2 tokens'.
+	simulator fire.
+	self assert: inc petriNetTokens equals: 0.
+	self assert: out petriNetTokens equals: 5.
+
+	secondIncomingArc weight: 3.
+	inc petriNetTokens: 3.
+	self
+		deny: simulator isEnabled
+		description: 'Transition requiring combined incoming weight 4 from one place must not be enabled with 3 tokens'.
+	inc petriNetTokens: 4.
+	self
+		assert: simulator isEnabled
+		description: 'Transition requiring combined incoming weight 4 from one place must be enabled with 4 tokens'.
+	simulator fire.
+	self assert: inc petriNetTokens equals: 0.
+	self assert: out petriNetTokens equals: 6
+]
+
+{ #category : 'tests' }
+OPPetriNetTransitionSimulatorTest >> testParallelOutgoingNormalArcsAggregateTargetCapacity [
+
+	| secondOutgoingArc |
+	secondOutgoingArc := OPPetriNetNormalArc new
+		                     weight: 1;
+		                     yourself.
+	(OPPetriNetNormalArcSimulator model: secondOutgoingArc)
+		source: simulator;
+		target: out.
+
+	out model capacity: 5.
+	out petriNetTokens: 5.
+	self deny: simulator isEnabled description: 'Transition must not be enabled when target place is already at full capacity'.
+
+	out petriNetTokens: 4.
+	self
+		deny: simulator isEnabled
+		description: 'Transition with two weight-1 outgoing arcs to one place must not be enabled when only 1 capacity slot remains'.
+
+	out petriNetTokens: 3.
+	self
+		assert: simulator isEnabled
+		description: 'Transition with two weight-1 outgoing arcs to one place must be enabled when 2 capacity slots remain'.
+	simulator fire.
+	self assert: out petriNetTokens equals: 5
+]
+
+{ #category : 'tests' }
+OPPetriNetTransitionSimulatorTest >> testResetAndNormalIncomingArcsFireDeterministicallyRegardlessOfOrder [
+
+	| transitionSimulator sourcePlaceSimulator normalArcSimulator resetArcSimulator |
+	transitionSimulator := OPPetriNetTransitionSimulator model: (OPPetriNetTransition named: 'T2').
+	sourcePlaceSimulator := OPPetriNetPlaceSimulator model: (OPPetriNetPTPlace new
+			                         tokens: 1;
+			                         yourself).
+	resetArcSimulator := (OPPetriNetResetArcSimulator model: OPPetriNetResetArc new)
+		                     source: sourcePlaceSimulator;
+		                     target: transitionSimulator;
+		                     yourself.
+	normalArcSimulator := (OPPetriNetNormalArcSimulator model: OPPetriNetNormalArc new)
+		                      source: sourcePlaceSimulator;
+		                      target: transitionSimulator;
+		                      yourself.
+
+	self assert: (transitionSimulator instVarNamed: #incoming) first identicalTo: resetArcSimulator.
+	self
+		assert: transitionSimulator isEnabled
+		description: 'Transition with Reset and Normal arc must be enabled when place satisfies Normal arc weight'.
+	transitionSimulator fire.
+	self assert: sourcePlaceSimulator petriNetTokens equals: 0.
+
+	sourcePlaceSimulator petriNetTokens: 3.
+	transitionSimulator fire.
+	self assert: sourcePlaceSimulator petriNetTokens equals: 0.
+
+	self
+		deny: transitionSimulator isEnabled
+		description: 'Transition with Reset and Normal arc must not be enabled when place has insufficient tokens for Normal arc'
+]
+
+{ #category : 'tests' }
 OPPetriNetTransitionSimulatorTest >> testSteppable [
 
 	self assert: simulator isSimulable description: 'Transition simulator must be simulable'.

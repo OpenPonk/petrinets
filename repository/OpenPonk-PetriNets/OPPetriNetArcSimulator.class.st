@@ -25,6 +25,12 @@ OPPetriNetArcSimulator >> isEnabled [
 ]
 
 { #category : 'testing' }
+OPPetriNetArcSimulator >> isResetArc [
+
+	^ false
+]
+
+{ #category : 'testing' }
 OPPetriNetArcSimulator >> isSimulable [
 	"could there be any possibility to step?"
 
@@ -36,4 +42,10 @@ OPPetriNetArcSimulator >> isSteppable [
 	"can I step right now?"
 
 	^ false
+]
+
+{ #category : 'testing' }
+OPPetriNetArcSimulator >> transferredTokens [
+
+	^ 0
 ]
