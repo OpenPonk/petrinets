@@ -8,7 +8,7 @@ The **Petri Net** notation models concurrent systems with places, tokens, transi
 
 | Palette Tool | Use | Key Properties |
 | --- | --- | --- |
-| **Place** | Holds tokens representing system state or resources. | **Name**, **Tokens** (initial token count), **Capacity** (maximum allowed tokens). |
+| **Place** | Holds tokens representing system state or resources. | **Name**, **Tokens** (initial token count), **Limited capacity** (enables a finite **Capacity** limit). |
 | **Transition** | Event that fires when input conditions are met. | **Name**. |
 | **Arc** | Standard directed arc between a **Place** and a **Transition**. | **Weight** (number of tokens consumed or produced on firing). |
 | **Inhibitor Arc** | Connects a **Place** to a **Transition** (circle arrowhead); blocks firing while the place contains any tokens. | Connects place to transition. |
